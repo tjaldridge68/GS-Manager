@@ -1,11 +1,15 @@
 GS Manager — Game Boy Pocket / Game Boy Color
-Version 1.0.0 | Community preview | Windows x64
+Version 1.0.1 | Community preview | Windows x64
 
 Independent cartridge management software for compatible GameShark hardware.
 Launch GSManager.exe. Keep all program files together.
 No cheat database, snapshots, original skins, firmware or drivers are bundled.
 New libraries start empty; read or import your own cartridge data.
 Existing libraries and recovery history are retained. Back up your data first.
+
+1.0.1 changes installation authorization to allow adapter and port changes.
+Prior enrollment and recovery records are retained; unresolved holds still block writes.
+The following results describe earlier 1.0.0 development testing, not new hotfix tests.
 
 Maintainer tests on GameShark v3.1 and unofficial GB-Link-USB firmware 3.0.4:
 Database backup and synchronization, skin installation (visual confirmation,

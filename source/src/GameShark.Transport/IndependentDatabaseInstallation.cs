@@ -21,7 +21,7 @@ public static class IndependentDatabaseInstallation {
     public static bool HasMarker(){try{return HasMarker(IndependentReadOnly.LocalRoot,IndependentReadOnly.LibraryRoot);}catch{return true;}}
     public static bool Eligible(string local,string library,AdapterCandidate adapter){try{return !HasMarker(local,library)&&!Held(Evidence(library))&&IndependentSkinInstallation.Available(local,library,adapter);}catch{return false;}}
     public static void Enable(string local,string library,AdapterCandidate adapter,bool confirmed){
-        if(!confirmed||!Eligible(local,library,adapter))throw new InvalidOperationException("A resolved independent original-skin profile and explicit database authorization are required.");
+        if(!confirmed||!AdapterCandidate.WellFormed(adapter)||!Eligible(local,library,adapter))throw new InvalidOperationException("A resolved independent original-skin profile and explicit database authorization are required.");
         var data=JsonSerializer.SerializeToUtf8Bytes(new Enrollment("DatabaseExperimental",ControlledUpload.Hash(File.ReadAllBytes(Path.Combine(local,IndependentSkinInstallation.MarkerName))),adapter,DateTimeOffset.UtcNow));
         Save(Path.Combine(local,MarkerName),data);Save(Path.Combine(library,MarkerName),data);Directory.CreateDirectory(Mirrors(library));
         if(!Available(local,library,adapter))throw new InvalidDataException("Independent database authorization incomplete; preserve records.");
@@ -34,8 +34,8 @@ public static class IndependentDatabaseInstallation {
         if(!Plain(a,false)||!Plain(b,false))return false;
         var raw=File.ReadAllBytes(a);if(!raw.SequenceEqual(File.ReadAllBytes(b)))return false;
         var record=JsonSerializer.Deserialize<Enrollment>(raw);
-        if(record is null||record.Mode!="DatabaseExperimental"||record.Utc==default||record.Adapter is null||string.IsNullOrWhiteSpace(record.Adapter.Identity)||string.IsNullOrWhiteSpace(record.Adapter.Port)||(adapter is not null&&record.Adapter!=adapter)||record.SkinEnrollmentSha256!=ControlledUpload.Hash(File.ReadAllBytes(Path.Combine(local,IndependentSkinInstallation.MarkerName))))return false;
-        var skin=JsonSerializer.Deserialize<IndependentSkinInstallation.Enrollment>(File.ReadAllBytes(Path.Combine(local,IndependentSkinInstallation.MarkerName)));if(skin?.Adapter!=record.Adapter)return false;
+        if(record is null||record.Mode!="DatabaseExperimental"||record.Utc==default||!AdapterCandidate.WellFormed(record.Adapter)||(adapter is not null&&!AdapterCandidate.WellFormed(adapter))||record.SkinEnrollmentSha256!=ControlledUpload.Hash(File.ReadAllBytes(Path.Combine(local,IndependentSkinInstallation.MarkerName))))return false;
+        // The validated skin enrollment hash links the profiles; enrollment endpoints may differ.
         string history=History(local),started=history+".started.json",evidence=Evidence(library),mirrors=Mirrors(library);
         if(!Plain(evidence,true)||!Plain(mirrors,true))return false;
         var expected=new Dictionary<string,byte[]>(StringComparer.Ordinal);
@@ -46,7 +46,7 @@ public static class IndependentDatabaseInstallation {
                 if(!Plain(path,false)||!Regex.IsMatch(name,@"^attempt_[0-9a-f]{32}\.reservation\.json$",RegexOptions.CultureInvariant))return false;
                 var bytes=File.ReadAllBytes(path);using var doc=JsonDocument.Parse(bytes);var w=doc.RootElement;string id=name[..^17];
                 if(w.GetProperty("attempt").GetString()!=id||w.GetProperty("utc").GetDateTimeOffset()==default)return false;
-                var auth=w.GetProperty("authorization").Deserialize<UploadAuthorization>();if(auth is null||auth.Adapter!=record.Adapter||auth.Consent!=ControlledUpload.ConsentText(auth))return false;
+                var auth=w.GetProperty("authorization").Deserialize<UploadAuthorization>();if(auth is null||!AdapterCandidate.WellFormed(auth.Adapter)||auth.Consent!=ControlledUpload.ConsentText(auth))return false;
                 string attempt=Path.Combine(history,id),sync=Path.Combine(attempt,"sync_attempt.lock");
                 if(!Plain(attempt,true))return false;
                 if(Held(sync)){if(!Plain(sync,false))return false;using var s=JsonDocument.Parse(File.ReadAllBytes(sync));if(s.RootElement.GetProperty("authorization").Deserialize<UploadAuthorization>()!=auth||s.RootElement.GetProperty("replayOnly").GetBoolean())return false;}

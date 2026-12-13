@@ -1,4 +1,8 @@
-# Validation record — GS Manager 1.0.0 Community Preview
+# Validation record — GS Manager 1.0.1 hotfix
+
+1.0.1 addresses a maintainer-reported 1.0.0 defect: a second compatible GB-Link-USB on COM7 could read but not write because enrollment was associated with COM14. Existing enrollment fields remain historical provenance; the mirrored records and chained hashes are unchanged. Active writes and recovery still require exact attempt identity. New offline regression coverage checks different adapters, port reassignment, mixed enrollment endpoints, unchanged marker bytes, and cross-adapter pending-operation holds. Windows build, installation and targeted physical testing of 1.0.1 are pending until maintainer results are recorded.
+
+## Historical 1.0.0 validation (not evidence of 1.0.1 testing)
 
 Maintainer testing completed December 12, 2026 on the pre-1.0.0 development runtime. Hardware: GameShark v3.1 baseline, unofficial GB-Link-USB firmware 3.0.4 with experimental GameShark support. These are maintainer-reported results on the same setup after reviewed legacy profile migration, not independent certification.
 

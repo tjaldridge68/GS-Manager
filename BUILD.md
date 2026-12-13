@@ -1,4 +1,4 @@
-# Building GS Manager 1.0.0
+# Building GS Manager 1.0.1
 
 ## Prerequisites and independent compilation
 
@@ -17,7 +17,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Publish failed' }
 Rename-Item .\local-build\GameShark.Desktop.exe GSManager.exe
 ```
 
-Expect `PASS 23 community guard smoke checks; no hardware access`. Keep all published files together; keep managed assembly and config names unchanged. Do not commit logs, binaries or user data. The published directory is suitable for local development, not evidence of a reviewed release.
+Expect `PASS 36 community guard smoke checks; no hardware access`. Keep all published files together; keep managed assembly and config names unchanged. Do not commit logs, binaries or user data. The published directory is suitable for local development, not evidence of a reviewed release.
 
 ## Build a local Windows installer — no private development files needed
 
@@ -25,7 +25,7 @@ Use a fresh checkout or extracted GitHub source archive (without `bin` or `obj` 
 
 | Script | Purpose |
 | --- | --- |
-| `BUILD.bat` | Run the 23 offline guard checks, publish and package a local installer, then verify the build bundle. |
+| `BUILD.bat` | Run the 36 offline guard checks, publish and package a local installer, then verify the build bundle. |
 | `VERIFY.bat` | Verify the local build bundle again without installing or compiling anything. |
 | `VERIFY_INSTALLED.bat` | After installing that exact local build, check its installed program files. |
 | `BUILD_GS_MANAGER_1.0.0.bat` | Compatibility alias for `BUILD.bat`. |
@@ -39,7 +39,7 @@ py -3 packaging\build_v1.py --verify
 py -3 packaging\build_v1.py --installed
 ```
 
-The default output is `GSManager_1.0.0_Local_Build` beside the repository, containing the installer, `SHA256SUMS.txt`, `RELEASE_BUILD_RECEIPT.json` and `runtime/`. The output folder must not already exist when building. To build again, use a fresh checkout or move the old bundle elsewhere (keep it if needed for verification); alternatively pass `--output` with a new absolute directory to the Python command and use that same option for verification. Do not overwrite the published release assets with local build output.
+The default output is `GSManager_1.0.1_Local_Build` beside the repository, containing the installer, `SHA256SUMS.txt`, `RELEASE_BUILD_RECEIPT.json` and `runtime/`. The output folder must not already exist when building. To build again, use a fresh checkout or move the old bundle elsewhere (keep it if needed for verification); alternatively pass `--output` with a new absolute directory to the Python command and use that same option for verification. Do not overwrite the published release assets with local build output.
 
 The independent build checks the 60 production source inputs, runs the offline guard checks, publishes in a temporary folder, enforces the 247-file runtime allowlist, includes the existing notices, validates version metadata and compiles the seed-free installer. It performs no historical binary comparison. The receipt explicitly records that no baseline comparison was performed. Local verification checks the bundle against its locally generated receipt and manifest; it is not an independent authenticity check or proof of equivalence to the published installer. A different SDK, runtime or transitive dependency environment may change the output or cause the strict inventory checks to refuse packaging. Inspect `LOCAL_V1_SMOKE.log`, `LOCAL_V1_PUBLISH.log`, `LOCAL_V1_INSTALLER.log` and any retained temporary folder on failure. Do not bypass integrity checks. Modified application source needs reviewed manifests and tests before using this release packaging pipeline; the independent compilation instructions above are available for development.
 
@@ -54,19 +54,11 @@ Get-FileHash .\GSManager_Setup_win-x64.exe -Algorithm SHA256
 Get-Content .\SHA256SUMS.txt
 ```
 
-The maintainer-verified 1.0.0 installer SHA-256 is `c9c9b96f7ea21c3e24a247436084fd62be4e01e9c0925a97dc43e021843f88a4`. The installer is unsigned; a checksum is an integrity check, not a digital signature. The local build verification scripts require their matching local build bundle and are not the way to verify a downloaded installer.
+For historical reference, the maintainer-verified 1.0.0 installer SHA-256 is `c9c9b96f7ea21c3e24a247436084fd62be4e01e9c0925a97dc43e021843f88a4`. For 1.0.1 use the checksum supplied with the 1.0.1 release, not this historical checksum. The installer is unsigned; a checksum is an integrity check, not a digital signature. The local build verification scripts require their matching local build bundle and are not the way to verify a downloaded installer.
 
-## Optional maintainer-only historical comparison
+## Historical comparison
 
-The original maintainer comparison is retained for reproducibility of the release review. It is not part of the community build workflow. Only maintainers who already possess the exact original runtime may explicitly select it using `--baseline`:
-
-```powershell
-py -3 packaging\build_v1.py --baseline "D:\path\to\reviewed-runtime"
-py -3 packaging\build_v1.py --baseline "D:\path\to\reviewed-runtime" --verify
-py -3 packaging\build_v1.py --baseline "D:\path\to\reviewed-runtime" --installed
-```
-
-The historical runtime must contain the pinned `SHA256.json`. This mode checks every historical runtime file, allowing changes only to the Desktop executable, Desktop DLL and README, and uses the separate `GSManager_1.0.0_Community_Preview` output by default. Other changes stop the build. Allowed Desktop changes are not in themselves proof of metadata-only differences. The original verified installer was produced in this mode, and its receipt reported only the runtime README changed. Never replace a baseline hash to conceal drift. The private baseline is not distributed or necessary for local builds.
+The 1.0.0 runtime comparison applies only to the 1.0.0 source tag. This functional hotfix uses independent builds; the old `--baseline` option intentionally refuses use. No private folders are necessary. The reviewed source manifest records the exact authorized changes against the previous source inventory.
 
 ## Offline packaging tests
 

@@ -18,6 +18,8 @@ public static class IndependentSkinInstallation {
     static void Save(string path,byte[] bytes){using var f=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None);f.Write(bytes);f.Flush(true);}
     public static bool HasMarker(){try{return Held(Path.Combine(IndependentReadOnly.LocalRoot,MarkerName))||Held(Path.Combine(IndependentReadOnly.LibraryRoot,MarkerName));}catch{return true;}}
     public static bool Eligible(string local,string library){try{return IndependentReadOnly.Inspect(local,library)==IndependentReadOnlyState.Enrolled&&!Held(Path.Combine(local,MarkerName))&&!Held(Path.Combine(library,MarkerName))&&!Held(Evidence(library));}catch{return false;}}
+    // Enrollment adapter is historical provenance. Current adapter identity is checked
+    // at the actual transfer and recovery boundaries, not against initial enrollment.
     // Base records and witness mirrors must agree even while a transfer is unresolved.
     public static bool ValidProfile(string local,string library,AdapterCandidate? adapter=null)=>IndependentDatabaseInstallation.HasMarker(local,library)?IndependentDatabaseInstallation.AllowsSkin(local,library,adapter):ValidProfileCore(local,library,adapter,false);
     internal static bool ValidProfileCore(string local,string library,AdapterCandidate? adapter,bool database,bool snapshot=false){try{
@@ -26,7 +28,7 @@ public static class IndependentSkinInstallation {
         if(!Plain(a,false)||!Plain(b,false))return false;
         var bytes=File.ReadAllBytes(a);if(!bytes.SequenceEqual(File.ReadAllBytes(b)))return false;
         var record=JsonSerializer.Deserialize<Enrollment>(bytes);
-        if(record is null||record.Mode!="OriginalSkinExperimental"||record.Utc==default||record.Adapter is null||string.IsNullOrWhiteSpace(record.Adapter.Port)||string.IsNullOrWhiteSpace(record.Adapter.Identity)||(adapter is not null&&record.Adapter!=adapter)||record.ReadEnrollmentSha256!=ControlledUpload.Hash(File.ReadAllBytes(Path.Combine(local,IndependentReadOnly.MarkerName))))return false;
+        if(record is null||record.Mode!="OriginalSkinExperimental"||record.Utc==default||!AdapterCandidate.WellFormed(record.Adapter)||(adapter is not null&&!AdapterCandidate.WellFormed(adapter))||record.ReadEnrollmentSha256!=ControlledUpload.Hash(File.ReadAllBytes(Path.Combine(local,IndependentReadOnly.MarkerName))))return false;
         var evidence=Evidence(library);var mirrors=Witnesses(library);if(!Plain(evidence,true)||!Plain(mirrors,true))return false;
         var history=Path.Combine(local,HistoryName);var started=history+".started.json";
         var expected=new Dictionary<string,byte[]>(StringComparer.Ordinal);
@@ -35,7 +37,7 @@ public static class IndependentSkinInstallation {
             foreach(var path in Directory.EnumerateFileSystemEntries(history)){
                 string name=Path.GetFileName(path);if(!name.EndsWith(".reservation.json",StringComparison.Ordinal))continue;
                 if(!Plain(path,false)||!Regex.IsMatch(name,@"^attempt_[0-9a-f]{32}\.reservation\.json$",RegexOptions.CultureInvariant))return false;
-                var raw=File.ReadAllBytes(path);using var doc=JsonDocument.Parse(raw);if(doc.RootElement.GetProperty("adapter").Deserialize<AdapterCandidate>()!=record.Adapter)return false;expected.Add(name,raw);
+                var raw=File.ReadAllBytes(path);using var doc=JsonDocument.Parse(raw);if(!AdapterCandidate.WellFormed(doc.RootElement.GetProperty("adapter").Deserialize<AdapterCandidate>()))return false;expected.Add(name,raw);
             }
             if(expected.Count==0)return false;
         }

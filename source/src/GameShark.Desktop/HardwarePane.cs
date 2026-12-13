@@ -192,7 +192,7 @@ public sealed class HardwarePane:UserControl {
         if(candidates.Length==0){string missing="No compatible GB-Link-USB device is detected. Connect the adapter and wait for automatic firmware verification.";report(missing);await ConflictDialog.Notice(owner,missing);return;}
         if(!HasReadyAdapter()){await ConflictDialog.Notice(owner,"Connect only one compatible GB-Link-USB and wait for firmware v3.0.4 verification.");return;}
         if(await OfferRecovery(owner))return;
-        string message=RecoveryRequired?"Recovery review required before another link operation. No uniquely eligible recovery was found. Preserve all evidence; do not retry or initialize a different profile to bypass the hold.":"The selected operation is not authorized for this adapter and installation. Existing history cannot be replaced. Read cartridge cheats to set up database access when eligible.";
+        string message=RecoveryRequired?"Recovery review required before another link operation. No uniquely eligible recovery was found. Preserve all evidence; do not retry or initialize a different profile to bypass the hold.":"The selected operation is not authorized for this installation. Existing history cannot be replaced. Read cartridge cheats to set up database access when eligible.";
         report(message);await ConflictDialog.Notice(owner,message);
     }
     async Task RecoverSnapshotHandshake(Window owner){

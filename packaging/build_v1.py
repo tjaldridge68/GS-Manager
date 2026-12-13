@@ -1,16 +1,16 @@
-"""Build GS Manager 1.0.0 on Windows, without user data or hardware access.
-Independent local builds are the default. An explicit --baseline path enables
-maintainer-only comparison with the pinned historical runtime. Local verification
-does not establish equivalence to the published installer or release readiness.
+"""Build GS Manager 1.0.1 on Windows, without user data or hardware access.
+Independent local builds are the default. The 1.0.0 historical runtime comparison
+is not applicable to this functional hotfix. Local verification does not establish
+equivalence to a published installer or release readiness.
 """
 import argparse, json, os, shutil, subprocess, tempfile
 from pathlib import Path
 import release_common as b
 ROOT=b.ROOT
 PKG=ROOT/'packaging'
-OUT='GSManager_1.0.0_Community_Preview'
-LOCAL_OUT='GSManager_1.0.0_Local_Build'
-VERSION='1.0.0'
+OUT='GSManager_1.0.1_Community_Preview'
+LOCAL_OUT='GSManager_1.0.1_Local_Build'
+VERSION='1.0.1'
 DESKTOP='src/GameShark.Desktop/GameShark.Desktop.csproj'
 ALLOWED={'GSManager.exe','GameShark.Desktop.dll','README.txt'}
 DOCS={'README.txt':PKG/'RELEASE_README.txt','VERIFY_PUBLISHED.py':PKG/'runtime_docs/VERIFY_PUBLISHED.py','LICENSE.txt':ROOT/'LICENSE.txt','ACKNOWLEDGMENTS.txt':ROOT/'ACKNOWLEDGMENTS.txt'}
@@ -22,7 +22,7 @@ def names():
     a=read_json(PKG/'RUNTIME_FILES.json');b.req(len(a)==len(set(a))==247 and set(DOCS)<=set(a),'Bad runtime allowlist');return set(a)
 def check_source():
     old=read_json(PKG/'BASELINE_SOURCE_MANIFEST.json');new=read_json(PKG/'SOURCE_MANIFEST.json')
-    b.req(len(old)==60 and old.keys()==new.keys() and {k for k in old if old[k]!=new[k]}=={DESKTOP},'Unexpected source delta')
+    b.req(len(old)==60 and old.keys()==new.keys() and {k for k in old if old[k]!=new[k]}=={'src/GameShark.Desktop/HardwarePane.cs', 'src/GameShark.Transport/IndependentSkinInstallation.cs', 'src/GameShark.Transport/IndependentDatabaseInstallation.cs', 'src/GameShark.Transport/DeviceDiscovery.cs', 'src/GameShark.Desktop/GameShark.Desktop.csproj', 'src/GameShark.Transport/IndependentSnapshotInstallation.cs'},'Unexpected source delta')
     b.req(b.inventory(ROOT/'source')==new,'Source tree differs from release inventory; use fresh checkout')
     return new
 
@@ -59,8 +59,8 @@ def publish(w):
     src=w/'source';shutil.copytree(ROOT/'source',src);shutil.copytree(ROOT/'smoke',w/'smoke')
     env=dict(os.environ,DOTNET_CLI_TELEMETRY_OPTOUT='1',MSBUILDDISABLENODEREUSE='1')
     cmd(['dotnet','run','--project',str(w/'smoke/CommunitySmoke.csproj'),'-c','Release','--disable-build-servers'],w,ROOT/'LOCAL_V1_SMOKE.log',env)
-    b.req('PASS 23 community guard smoke checks; no hardware access' in (ROOT/'LOCAL_V1_SMOKE.log').read_text(encoding='utf-8',errors='replace').splitlines(),'Expected smoke success missing')
-    print('PASS 23 offline community guard checks.',flush=True)
+    b.req('PASS 36 community guard smoke checks; no hardware access' in (ROOT/'LOCAL_V1_SMOKE.log').read_text(encoding='utf-8',errors='replace').splitlines(),'Expected smoke success missing')
+    print('PASS 36 offline community guard checks.',flush=True)
     out=w/'publish'
     cmd(['dotnet','publish',str(src/DESKTOP),'-c','Release','-r','win-x64','--self-contained','true','--disable-build-servers','-p:DebugType=None','-p:DebugSymbols=false','-p:CopyOutputSymbolsToPublishDirectory=false','-p:Deterministic=true','-p:PathMap='+str(src)+'=/_/gsmanager','-o',str(out)],src,ROOT/'LOCAL_V1_PUBLISH.log',env)
     b.req(not (out/'GSManager.exe').exists(),'Unexpected apphost');(out/'GameShark.Desktop.exe').rename(out/'GSManager.exe')
@@ -78,13 +78,13 @@ def metadata(path,managed=False):
 def version_check(payload,artifact=None):
     v={'GSManager.exe':metadata(payload/'GSManager.exe'),'GameShark.Desktop.dll':metadata(payload/'GameShark.Desktop.dll',True)}
     for n,x in v.items():
-        b.req(x['file']=='1.0.0.0' and x['product'] in ('1.0.0','1.0.0.0'),'Unexpected product/file version: '+n+' '+str(x))
-    b.req(v['GameShark.Desktop.dll']['assembly']=='1.0.0.0','Unexpected assembly version')
+        b.req(x['file']=='1.0.1.0' and x['product'] in ('1.0.1','1.0.1.0'),'Unexpected product/file version: '+n+' '+str(x))
+    b.req(v['GameShark.Desktop.dll']['assembly']=='1.0.1.0','Unexpected assembly version')
     if artifact:
         v['installer']=metadata(artifact)
         observed=v['installer']
         print('Installer version resource: '+json.dumps(observed,sort_keys=True),flush=True)
-        b.req(observed.get('file_numeric')==[1,0,0,0] and observed.get('product_numeric')==[1,0,0,0],
+        b.req(observed.get('file_numeric')==[1,0,1,0] and observed.get('product_numeric')==[1,0,1,0],
               'Unexpected installer numeric file/product version: '+str(observed))
     return v
 
@@ -93,7 +93,7 @@ def receipt(payload,artifact,baseline,versions):
     return {'version':VERSION,'designation':'Community Preview','installer':b.SETUP,'sha256':b.sha(artifact),'size_bytes':artifact.stat().st_size,'runtime_files':len(m),'runtime_manifest_sha256':b.sha(payload/'SHA256.json'),'source_manifest_sha256':b.sha(PKG/'SOURCE_MANIFEST.json'),'baseline_manifest_sha256':b.PIN if baseline is not None else None,'comparison_performed':baseline is not None,'changed_runtime_files':diff,'non_desktop_binaries_match_baseline':True if baseline is not None else None,'smoke_passed':True,'metadata':versions,'bundled_cheat_database':False,'bundled_snapshots':False,'bundled_original_skins':False,'bundled_firmware':False,'signed':False,'rights_review_complete':False,'installation_verified':False}
 
 def build(runtime,out):
-    b.req(os.name=='nt','Windows required');check_source();baseline=check_baseline(runtime) if runtime else None
+    b.req(os.name=='nt','Windows required');b.req(runtime is None,'Historical comparison disabled for hotfix');check_source();baseline=None
     b.req(not out.exists() and out.parent.is_dir() and ROOT not in out.parents and (runtime is None or runtime not in out.parents),'Use new output folder outside inputs')
     w=Path(tempfile.mkdtemp(prefix='gs-v1-',dir=out.parent))
     completed=False
@@ -110,7 +110,7 @@ def build(runtime,out):
         (w/'payload').rename(result/'runtime');v=version_check(result/'runtime',artifact);rec=receipt(result/'runtime',artifact,baseline,v)
         write_json(result/'RELEASE_BUILD_RECEIPT.json',rec);(result/'SHA256SUMS.txt').write_text(rec['sha256']+'  '+b.SETUP+'\n',encoding='ascii')
         b.req(not out.exists(),'Output already exists');result.rename(out);completed=True
-        print('PASS 1.0.0 installer build. Changed runtime files: '+str(rec['changed_runtime_files']),flush=True)
+        print('PASS 1.0.1 installer build. Changed runtime files: '+str(rec['changed_runtime_files']),flush=True)
     finally:
         if completed:
             try:shutil.rmtree(w)
@@ -119,27 +119,28 @@ def build(runtime,out):
             print('FAILED BUILD: temporary folder retained for private inspection (do not distribute): '+str(w),flush=True)
 
 def verify(runtime,out,installed=None):
-    check_source();baseline=check_baseline(runtime) if runtime else None
+    b.req(runtime is None,'Historical comparison disabled for hotfix');check_source();baseline=None
     artifact=out/b.SETUP;payload=out/'runtime';v=version_check(payload,artifact)
     rec=receipt(payload,artifact,baseline,v);b.req(read_json(out/'RELEASE_BUILD_RECEIPT.json')==rec,'Receipt mismatch')
     b.req((out/'SHA256SUMS.txt').read_text(encoding='ascii')==rec['sha256']+'  '+b.SETUP+'\n','Installer checksum mismatch')
     if installed is not None:
         actual=b.inventory(installed);exp=b.inventory(payload);extra=actual.keys()-exp.keys()
         b.req({'unins000.exe','unins000.dat'}<=extra<=b.UNINSTALL and all(actual.get(n)==h for n,h in exp.items()),'Installed files mismatch')
-        print('PASS installed 1.0.0 program files. Personal library not inspected.')
-    else:print('PASS 1.0.0 build bundle verification. Installation not tested.')
+        print('PASS installed 1.0.1 program files. Personal library not inspected.')
+    else:print('PASS 1.0.1 build bundle verification. Installation not tested.')
 
 def options(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     mode=p.add_mutually_exclusive_group()
-    mode.add_argument('--baseline',type=Path,help='Optional maintainer-only original runtime directory; never prompted for')
+    mode.add_argument('--baseline',type=Path,help=argparse.SUPPRESS)
     mode.add_argument('--local-uncompared',action='store_true',help='Explicit local mode (also the default)')
     action=p.add_mutually_exclusive_group()
     action.add_argument('--verify',action='store_true',help='Verify an existing local build bundle')
     action.add_argument('--installed',action='store_true',help='Verify bundle and installed program files')
     p.add_argument('--output',type=Path,help='Override the build bundle directory')
     a=p.parse_args(argv)
-    runtime=a.baseline.resolve(strict=True) if a.baseline else None
+    if a.baseline: p.error('Historical runtime comparison is not applicable to the 1.0.1 hotfix; use the 1.0.0 source tag for that comparison')
+    runtime=None
     out=(a.output if a.output else ROOT.parent/(OUT if runtime else LOCAL_OUT)).resolve()
     return a,runtime,out
 

@@ -22,7 +22,7 @@ public static class IndependentSnapshotInstallation {
     public static bool HasMarker(){try{return HasMarker(IndependentReadOnly.LocalRoot,IndependentReadOnly.LibraryRoot);}catch{return true;}}
     public static bool Eligible(string local,string library,AdapterCandidate adapter){try{return !HasMarker(local,library)&&!Held(Evidence(library))&&!Held(History(local))&&!Held(Attempts(local))&&IndependentDatabaseInstallation.Available(local,library,adapter);}catch{return false;}}
     public static void Enable(string local,string library,AdapterCandidate adapter,bool confirmed){
-        if(!confirmed||!Eligible(local,library,adapter))throw new InvalidOperationException("A resolved independent database profile and explicit snapshot authorization are required.");
+        if(!confirmed||!AdapterCandidate.WellFormed(adapter)||!Eligible(local,library,adapter))throw new InvalidOperationException("A resolved independent database profile and explicit snapshot authorization are required.");
         var data=JsonSerializer.SerializeToUtf8Bytes(new Enrollment("SnapshotExperimental",ControlledUpload.Hash(File.ReadAllBytes(Path.Combine(local,IndependentDatabaseInstallation.MarkerName))),adapter,DateTimeOffset.UtcNow));
         Save(Path.Combine(local,MarkerName),data);Save(Path.Combine(library,MarkerName),data);Directory.CreateDirectory(Mirrors(library));Directory.CreateDirectory(History(local));Directory.CreateDirectory(Attempts(local));
         if(!Available(local,library,adapter))throw new InvalidDataException("Independent snapshot authorization incomplete; preserve records.");
@@ -32,8 +32,8 @@ public static class IndependentSnapshotInstallation {
         if(!IndependentDatabaseInstallation.ValidProfileCore(local,library,adapter,true))return false;
         string a=Path.Combine(local,MarkerName),b=Path.Combine(library,MarkerName);
         if(!Plain(a,false)||!Plain(b,false))return false;var raw=File.ReadAllBytes(a);if(!raw.SequenceEqual(File.ReadAllBytes(b)))return false;
-        var record=JsonSerializer.Deserialize<Enrollment>(raw);var db=JsonSerializer.Deserialize<IndependentDatabaseInstallation.Enrollment>(File.ReadAllBytes(Path.Combine(local,IndependentDatabaseInstallation.MarkerName)));
-        if(record is null||record.Mode!="SnapshotExperimental"||record.Utc==default||record.Adapter is null||db?.Adapter!=record.Adapter||(adapter is not null&&adapter!=record.Adapter)||record.DatabaseEnrollmentSha256!=ControlledUpload.Hash(File.ReadAllBytes(Path.Combine(local,IndependentDatabaseInstallation.MarkerName))))return false;
+        var record=JsonSerializer.Deserialize<Enrollment>(raw);
+        if(record is null||record.Mode!="SnapshotExperimental"||record.Utc==default||!AdapterCandidate.WellFormed(record.Adapter)||(adapter is not null&&!AdapterCandidate.WellFormed(adapter))||record.DatabaseEnrollmentSha256!=ControlledUpload.Hash(File.ReadAllBytes(Path.Combine(local,IndependentDatabaseInstallation.MarkerName))))return false;
         string history=History(local),attempts=Attempts(local),evidence=Evidence(library),mirrors=Mirrors(library);
         if(!Plain(history,true)||!Plain(attempts,true)||!Plain(evidence,true)||!Plain(mirrors,true))return false;
         var expected=new Dictionary<string,byte[]>(StringComparer.Ordinal);
@@ -43,7 +43,7 @@ public static class IndependentSnapshotInstallation {
             if(!Plain(folder,true)||!Plain(marker,false)||!Plain(witness,false))return false;
             var bytes=File.ReadAllBytes(marker);if(!bytes.SequenceEqual(File.ReadAllBytes(witness)))return false;
             using var doc=JsonDocument.Parse(bytes);var w=doc.RootElement;
-            if(w.GetProperty("adapter").Deserialize<AdapterCandidate>()!=record.Adapter||!w.GetProperty("physical").GetBoolean()||Path.GetFullPath(w.GetProperty("folder").GetString()!)!=Path.GetFullPath(folder)||w.GetProperty("utc").GetDateTimeOffset()==default)return false;
+            if(!AdapterCandidate.WellFormed(w.GetProperty("adapter").Deserialize<AdapterCandidate>())||!w.GetProperty("physical").GetBoolean()||Path.GetFullPath(w.GetProperty("folder").GetString()!)!=Path.GetFullPath(folder)||w.GetProperty("utc").GetDateTimeOffset()==default)return false;
             _=TransferIdentity.Parse(w.GetProperty("transferIdentity").GetString());
             if(Held(Path.Combine(hold,"seal.json"))){var terminal=JsonSerializer.Deserialize<SnapshotRestoreSessionResult>(File.ReadAllBytes(Path.Combine(folder,"session_result.json")));if(terminal is null||!terminal.PhysicalVerified)return false;}
             expected.Add(id+".reservation.json",bytes);

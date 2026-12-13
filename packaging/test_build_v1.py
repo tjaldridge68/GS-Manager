@@ -52,25 +52,25 @@ class ReleaseTest(unittest.TestCase):
         m=b.inventory(self.payload);m.pop('SHA256.json');v.write_json(self.payload/'SHA256.json',m)
         self.assertRaises(ValueError,v.check_payload,self.payload,None)
     def test_installer_guards(self):
-        s=(v.PKG/'CommunityCandidate.iss').read_text();self.assertIn('AppVersion=1.0.0',s);self.assertIn('VersionInfoTextVersion=1.0.0.0',s);self.assertIn('VersionInfoProductVersion=1.0.0.0',s);self.assertIn('VersionInfoProductTextVersion=1.0.0',s);self.assertIn('AppId=GSManager.Community.ReleaseCandidate',s);self.assertIn('NoReparseParents',s);self.assertNotIn('[UninstallDelete]',s);self.assertNotIn('Library.db',s)
+        s=(v.PKG/'CommunityCandidate.iss').read_text();self.assertIn('AppVersion=1.0.1',s);self.assertIn('VersionInfoTextVersion=1.0.1.0',s);self.assertIn('VersionInfoProductVersion=1.0.1.0',s);self.assertIn('VersionInfoProductTextVersion=1.0.1',s);self.assertIn('AppId=GSManager.Community.ReleaseCandidate',s);self.assertIn('NoReparseParents',s);self.assertNotIn('[UninstallDelete]',s);self.assertNotIn('Library.db',s)
     def test_version_metadata(self):
-        mock={'file':'1.0.0.0','product':'1.0.0','assembly':'1.0.0.0'}
+        mock={'file':'1.0.1.0','product':'1.0.1','assembly':'1.0.1.0'}
         with patch.object(v,'metadata',return_value=mock):self.assertEqual(len(v.version_check(self.payload)),2)
         with patch.object(v,'metadata',return_value=dict(mock,file='0.239.0.0')):self.assertRaises(ValueError,v.version_check,self.payload)
     def installer_metadata(self,**changes):
-        app={'file':'1.0.0.0','product':'1.0.0','assembly':'1.0.0.0'}
-        installer={'file':'1.0.0.0','product':'1.0.0','assembly':None,'file_numeric':[1,0,0,0],'product_numeric':[1,0,0,0]}
+        app={'file':'1.0.1.0','product':'1.0.1','assembly':'1.0.1.0'}
+        installer={'file':'1.0.1.0','product':'1.0.1','assembly':None,'file_numeric':[1,0,1,0],'product_numeric':[1,0,1,0]}
         installer.update(changes)
         return patch.object(v,'metadata',side_effect=[app,app,installer])
     def test_installer_text_format_does_not_override_numeric(self):
-        for text in ('1.0.0.0','1.0.0','1, 0, 0, 0','1.0.0.0 '):
+        for text in ('1.0.1.0','1.0.1','1, 0, 0, 0','1.0.1.0 '):
             with self.installer_metadata(file=text):
                 self.assertEqual(v.version_check(self.payload,self.root/b.SETUP)['installer']['file'],text)
     def test_installer_wrong_numeric_file_rejected(self):
         with self.installer_metadata(file_numeric=[0,239,0,0]):
             self.assertRaises(ValueError,v.version_check,self.payload,self.root/b.SETUP)
     def test_installer_wrong_numeric_product_rejected(self):
-        with self.installer_metadata(product_numeric=[1,0,1,0]):
+        with self.installer_metadata(product_numeric=[1,0,0,0]):
             self.assertRaises(ValueError,v.version_check,self.payload,self.root/b.SETUP)
     def test_installer_missing_numeric_rejected(self):
         with self.installer_metadata(file_numeric=None):
@@ -92,7 +92,7 @@ class EntryPointTest(unittest.TestCase):
         self.assertEqual(v.options(['--local-uncompared'])[1:],v.options([])[1:])
     def test_maintainer_explicit_only(self):
         with tempfile.TemporaryDirectory() as d:
-            a,r,out=v.options(['--baseline',d]);self.assertEqual(r,Path(d).resolve());self.assertEqual(out,v.ROOT.parent/v.OUT)
+            with self.assertRaises(SystemExit):v.options(['--baseline',d])
     def test_modes_exclusive(self):
         with self.assertRaises(SystemExit):v.options(['--baseline','unused','--local-uncompared'])
     def test_actions_exclusive(self):

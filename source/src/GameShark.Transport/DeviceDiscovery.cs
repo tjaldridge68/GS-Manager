@@ -4,7 +4,11 @@ using System.Runtime.Versioning;
 using System.Text.RegularExpressions;
 namespace GameShark.Transport;
 
-public sealed record AdapterCandidate(string Port,string Identity) { public override string ToString()=>Port+" — "+Identity; }
+public sealed record AdapterCandidate(string Port,string Identity) {
+    // A recorded endpoint is provenance, not a permanent installation credential.
+    public static bool WellFormed(AdapterCandidate? candidate)=>candidate is not null&&!string.IsNullOrWhiteSpace(candidate.Port)&&!string.IsNullOrWhiteSpace(candidate.Identity);
+    public override string ToString()=>Port+" — "+Identity;
+}
 public sealed record DeviceInventory(string[] Ports,AdapterCandidate[] Candidates,string Note) {
     public AdapterCandidate? Automatic => Candidates.Length==1?Candidates[0]:null;
 }
