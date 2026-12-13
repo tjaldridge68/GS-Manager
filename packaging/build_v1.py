@@ -1,6 +1,7 @@
 """Build GS Manager 1.0.0 on Windows, without user data or hardware access.
-Maintainer mode requires the pinned Phase239 runtime. --local-uncompared permits
-an independent local build, but does not establish equivalence or release readiness.
+Independent local builds are the default. An explicit --baseline path enables
+maintainer-only comparison with the pinned historical runtime. Local verification
+does not establish equivalence to the published installer or release readiness.
 """
 import argparse, json, os, shutil, subprocess, tempfile
 from pathlib import Path
@@ -8,6 +9,7 @@ import release_common as b
 ROOT=b.ROOT
 PKG=ROOT/'packaging'
 OUT='GSManager_1.0.0_Community_Preview'
+LOCAL_OUT='GSManager_1.0.0_Local_Build'
 VERSION='1.0.0'
 DESKTOP='src/GameShark.Desktop/GameShark.Desktop.csproj'
 ALLOWED={'GSManager.exe','GameShark.Desktop.dll','README.txt'}
@@ -127,10 +129,28 @@ def verify(runtime,out,installed=None):
         print('PASS installed 1.0.0 program files. Personal library not inspected.')
     else:print('PASS 1.0.0 build bundle verification. Installation not tested.')
 
-def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--baseline',type=Path);p.add_argument('--local-uncompared',action='store_true');p.add_argument('--verify',action='store_true');p.add_argument('--installed',action='store_true');a=p.parse_args()
-    b.req(not(a.baseline and a.local_uncompared),'Select one build mode');b.req(os.name=='nt','Windows required')
-    runtime=None if a.local_uncompared else (a.baseline.resolve(strict=True) if a.baseline else b.ask('Original Phase239 runtime folder (contains SHA256.json): '));out=ROOT.parent/OUT
-    if a.verify or a.installed:verify(runtime,out,Path(os.environ['LOCALAPPDATA'])/'Programs/GSManager' if a.installed else None)
-    else:build(runtime,out);verify(runtime,out)
+def options(argv=None):
+    p=argparse.ArgumentParser(description=__doc__)
+    mode=p.add_mutually_exclusive_group()
+    mode.add_argument('--baseline',type=Path,help='Optional maintainer-only original runtime directory; never prompted for')
+    mode.add_argument('--local-uncompared',action='store_true',help='Explicit local mode (also the default)')
+    action=p.add_mutually_exclusive_group()
+    action.add_argument('--verify',action='store_true',help='Verify an existing local build bundle')
+    action.add_argument('--installed',action='store_true',help='Verify bundle and installed program files')
+    p.add_argument('--output',type=Path,help='Override the build bundle directory')
+    a=p.parse_args(argv)
+    runtime=a.baseline.resolve(strict=True) if a.baseline else None
+    out=(a.output if a.output else ROOT.parent/(OUT if runtime else LOCAL_OUT)).resolve()
+    return a,runtime,out
+
+def main(argv=None):
+    a,runtime,out=options(argv)
+    b.req(os.name=='nt','Windows required')
+    print('Mode: '+('maintainer historical comparison' if runtime else 'independent local build / verification (no historical comparison)'),flush=True)
+    print('Build bundle: '+str(out),flush=True)
+    if a.verify or a.installed:
+        b.req(out.is_dir(),'Build bundle not found. Run BUILD.bat first, or pass --output for an existing bundle.')
+        verify(runtime,out,Path(os.environ['LOCALAPPDATA'])/'Programs/GSManager' if a.installed else None)
+    else:
+        build(runtime,out);verify(runtime,out)
 if __name__=='__main__':main()

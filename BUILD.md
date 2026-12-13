@@ -19,17 +19,54 @@ Rename-Item .\local-build\GameShark.Desktop.exe GSManager.exe
 
 Expect `PASS 23 community guard smoke checks; no hardware access`. Keep all published files together; keep managed assembly and config names unchanged. Do not commit logs, binaries or user data. The published directory is suitable for local development, not evidence of a reviewed release.
 
-## Installer build (maintainer, exact baseline comparison)
+## Build a local Windows installer — no private development files needed
 
-Use a separate fresh checkout (no `bin` or `obj` files in the source tree). Run `BUILD_GS_MANAGER_1.0.0.bat`; enter the original Phase239 compiled runtime directory containing `SHA256.json`, not the original source or the installed Phase257 directory. The script pins that original runtime manifest, checks all 60 production inputs against the versioned source inventory, runs the 23 guard checks, publishes in a temporary directory, checks the exact 247-file runtime allowlist, compares all files to the old runtime and checks Windows executable/managed assembly version metadata. Only the desktop executable, desktop DLL and README may differ; any other byte change (including .deps.json and native libraries) stops the build for review. The actual changed paths are reported; allowed desktop binary differences are not a binary-level proof that only version resources changed.
+Use a fresh checkout or extracted GitHub source archive (without `bin` or `obj` files in `source/`). Install the prerequisites above, including the Python launcher (`py -3`) and Inno Setup 7 in a standard installation location. Run the batch files from this repository:
 
-It compiles the installer with unchanged program-path safeguards and produces `GSManager_1.0.0_Community_Preview` beside the repository: installer, `SHA256SUMS.txt`, `RELEASE_BUILD_RECEIPT.json`, and `runtime/`. No install, hardware access, firmware download or user-library access occurs. Logs are local. Output must not already exist. Installer verification compares both fixed numeric Windows file and product versions to 1.0.0.0, and records the original textual fields for diagnosis. The installer script explicitly sets both numeric and text versions. If a check fails, inspect the logs and the printed private temporary folder (if present); never distribute failed build output or change a pinned hash to bypass a mismatch. Keep the current working installation until the build has been reviewed.
+| Script | Purpose |
+| --- | --- |
+| `BUILD.bat` | Run the 23 offline guard checks, publish and package a local installer, then verify the build bundle. |
+| `VERIFY.bat` | Verify the local build bundle again without installing or compiling anything. |
+| `VERIFY_INSTALLED.bat` | After installing that exact local build, check its installed program files. |
+| `BUILD_GS_MANAGER_1.0.0.bat` | Compatibility alias for `BUILD.bat`. |
+| `VERIFY_GS_MANAGER_1.0.0.bat` | Compatibility alias for `VERIFY_INSTALLED.bat`. |
 
-After approved installation, `VERIFY_GS_MANAGER_1.0.0.bat` with the original baseline checks the bundle and exact installed program inventory. It does not inspect the personal library. Uninstall normally before replacement and back up user data.
+None of these scripts requests or needs historical development folders. The equivalent Python commands are:
 
-## Independent local installer build (without private baseline)
+```powershell
+py -3 packaging\build_v1.py
+py -3 packaging\build_v1.py --verify
+py -3 packaging\build_v1.py --installed
+```
 
-For a fresh source checkout and an appropriate toolchain, run `py -3 packaging\build_v1.py --local-uncompared`. This explicitly omits the historical binary comparison, but still requires the exact release source and expected output file names, smoke checks, version metadata, notices and seed-free packaging. It may refuse a differing SDK/dependency inventory. Verify the local bundle using `py -3 packaging\build_v1.py --local-uncompared --verify`. This is not the maintainer-verified installer; check dependencies, licenses and output before any distribution. The baseline comparison mode is required for maintainer release acceptance. Modified source requires an appropriately reviewed new release manifest and tests; do not replace hashes to conceal drift.
+The default output is `GSManager_1.0.0_Local_Build` beside the repository, containing the installer, `SHA256SUMS.txt`, `RELEASE_BUILD_RECEIPT.json` and `runtime/`. The output folder must not already exist when building. To build again, use a fresh checkout or move the old bundle elsewhere (keep it if needed for verification); alternatively pass `--output` with a new absolute directory to the Python command and use that same option for verification. Do not overwrite the published release assets with local build output.
+
+The independent build checks the 60 production source inputs, runs the offline guard checks, publishes in a temporary folder, enforces the 247-file runtime allowlist, includes the existing notices, validates version metadata and compiles the seed-free installer. It performs no historical binary comparison. The receipt explicitly records that no baseline comparison was performed. Local verification checks the bundle against its locally generated receipt and manifest; it is not an independent authenticity check or proof of equivalence to the published installer. A different SDK, runtime or transitive dependency environment may change the output or cause the strict inventory checks to refuse packaging. Inspect `LOCAL_V1_SMOKE.log`, `LOCAL_V1_PUBLISH.log`, `LOCAL_V1_INSTALLER.log` and any retained temporary folder on failure. Do not bypass integrity checks. Modified application source needs reviewed manifests and tests before using this release packaging pipeline; the independent compilation instructions above are available for development.
+
+For installed verification, back up user data, close GS Manager, disconnect hardware and uninstall an existing installation normally before installing the exact local build. `VERIFY_INSTALLED.bat` checks `%LOCALAPPDATA%\Programs\GSManager` against the local bundle, not personal library or hardware history. It will correctly fail if the installed files differ. The scripts do not install, uninstall, launch the application or access hardware automatically.
+
+## Users downloading the published installer
+
+No SDK, Python, Inno Setup, source checkout or build scripts are needed to install the published Windows executable. Download `GSManager_Setup_win-x64.exe` and `SHA256SUMS.txt` from the same official project release and compare the installer hash before running it:
+
+```powershell
+Get-FileHash .\GSManager_Setup_win-x64.exe -Algorithm SHA256
+Get-Content .\SHA256SUMS.txt
+```
+
+The maintainer-verified 1.0.0 installer SHA-256 is `c9c9b96f7ea21c3e24a247436084fd62be4e01e9c0925a97dc43e021843f88a4`. The installer is unsigned; a checksum is an integrity check, not a digital signature. The local build verification scripts require their matching local build bundle and are not the way to verify a downloaded installer.
+
+## Optional maintainer-only historical comparison
+
+The original maintainer comparison is retained for reproducibility of the release review. It is not part of the community build workflow. Only maintainers who already possess the exact original runtime may explicitly select it using `--baseline`:
+
+```powershell
+py -3 packaging\build_v1.py --baseline "D:\path\to\reviewed-runtime"
+py -3 packaging\build_v1.py --baseline "D:\path\to\reviewed-runtime" --verify
+py -3 packaging\build_v1.py --baseline "D:\path\to\reviewed-runtime" --installed
+```
+
+The historical runtime must contain the pinned `SHA256.json`. This mode checks every historical runtime file, allowing changes only to the Desktop executable, Desktop DLL and README, and uses the separate `GSManager_1.0.0_Community_Preview` output by default. Other changes stop the build. Allowed Desktop changes are not in themselves proof of metadata-only differences. The original verified installer was produced in this mode, and its receipt reported only the runtime README changed. Never replace a baseline hash to conceal drift. The private baseline is not distributed or necessary for local builds.
 
 ## Offline packaging tests
 

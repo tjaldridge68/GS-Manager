@@ -35,3 +35,5 @@ GSManager_SeedFree_Candidate/
 *.bin
 GSManager_1.0.0_Community_Preview/
 RELEASE_BUILD_RECEIPT.json
+
+GSManager_1.0.0_Local_Build/

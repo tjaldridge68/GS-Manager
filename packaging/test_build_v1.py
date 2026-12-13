@@ -33,6 +33,24 @@ class ReleaseTest(unittest.TestCase):
         v.stage(self.pub,self.payload,self.old);(self.payload/'LICENSE.txt').write_bytes(b'drift');m=b.inventory(self.payload);m.pop('SHA256.json');v.write_json(self.payload/'SHA256.json',m);self.assertRaises(ValueError,v.check_payload,self.payload,None)
     def test_uncompared_explicit(self):
         v.stage(self.pub,self.payload,None);a=self.root/b.SETUP;a.write_bytes(b'MZ synthetic');rec=v.receipt(self.payload,a,None,{});self.assertFalse(rec['comparison_performed']);self.assertIsNone(rec['non_desktop_binaries_match_baseline']);self.assertFalse(rec['rights_review_complete'])
+    def test_local_bundle_and_installed_verification(self):
+        v.stage(self.pub,self.payload,None);bundle=self.root/'bundle';bundle.mkdir()
+        self.payload.rename(bundle/'runtime');artifact=bundle/b.SETUP;artifact.write_bytes(b'MZ synthetic')
+        versions={'synthetic':True};rec=v.receipt(bundle/'runtime',artifact,None,versions)
+        v.write_json(bundle/'RELEASE_BUILD_RECEIPT.json',rec)
+        (bundle/'SHA256SUMS.txt').write_text(rec['sha256']+'  '+b.SETUP+'\n',encoding='ascii')
+        import shutil
+        installed=self.root/'installed';shutil.copytree(bundle/'runtime',installed)
+        (installed/'unins000.exe').write_bytes(b'synthetic');(installed/'unins000.dat').write_bytes(b'synthetic')
+        with patch.object(v,'version_check',return_value=versions):
+            v.verify(None,bundle);v.verify(None,bundle,installed)
+            (installed/'GameShark.Transport.dll').write_bytes(b'drift')
+            self.assertRaises(ValueError,v.verify,None,bundle,installed)
+            artifact.write_bytes(b'MZ changed');self.assertRaises(ValueError,v.verify,None,bundle)
+    def test_local_payload_extra_data_rejected(self):
+        v.stage(self.pub,self.payload,None);(self.payload/'private.skn').write_bytes(b'private')
+        m=b.inventory(self.payload);m.pop('SHA256.json');v.write_json(self.payload/'SHA256.json',m)
+        self.assertRaises(ValueError,v.check_payload,self.payload,None)
     def test_installer_guards(self):
         s=(v.PKG/'CommunityCandidate.iss').read_text();self.assertIn('AppVersion=1.0.0',s);self.assertIn('VersionInfoTextVersion=1.0.0.0',s);self.assertIn('VersionInfoProductVersion=1.0.0.0',s);self.assertIn('VersionInfoProductTextVersion=1.0.0',s);self.assertIn('AppId=GSManager.Community.ReleaseCandidate',s);self.assertIn('NoReparseParents',s);self.assertNotIn('[UninstallDelete]',s);self.assertNotIn('Library.db',s)
     def test_version_metadata(self):
@@ -63,4 +81,29 @@ class ReleaseTest(unittest.TestCase):
         v.stage(self.pub,self.payload,None)
         with patch.object(b,'PIN',b.sha(self.payload/'SHA256.json')):self.assertEqual(len(v.check_baseline(self.payload)),247)
         self.assertRaises(ValueError,v.check_baseline,self.payload)
+class EntryPointTest(unittest.TestCase):
+    def test_default_local(self):
+        a,r,out=v.options([]);self.assertIsNone(r);self.assertFalse(a.verify);self.assertEqual(out,v.ROOT.parent/v.LOCAL_OUT)
+    def test_verify_local(self):
+        for flag in ('--verify','--installed'):
+            a,r,out=v.options([flag]);self.assertIsNone(r);self.assertEqual(out,v.ROOT.parent/v.LOCAL_OUT)
+            self.assertTrue(a.verify if flag=='--verify' else a.installed)
+    def test_explicit_local_alias(self):
+        self.assertEqual(v.options(['--local-uncompared'])[1:],v.options([])[1:])
+    def test_maintainer_explicit_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            a,r,out=v.options(['--baseline',d]);self.assertEqual(r,Path(d).resolve());self.assertEqual(out,v.ROOT.parent/v.OUT)
+    def test_modes_exclusive(self):
+        with self.assertRaises(SystemExit):v.options(['--baseline','unused','--local-uncompared'])
+    def test_actions_exclusive(self):
+        with self.assertRaises(SystemExit):v.options(['--verify','--installed'])
+    def test_explicit_output(self):
+        with tempfile.TemporaryDirectory() as d:
+            out=Path(d)/'bundle';self.assertEqual(v.options(['--output',str(out)])[2],out.resolve())
+    def test_public_wrappers(self):
+        for name,args in {'BUILD.bat':'--local-uncompared','VERIFY.bat':'--local-uncompared --verify','VERIFY_INSTALLED.bat':'--local-uncompared --installed','BUILD_GS_MANAGER_1.0.0.bat':'--local-uncompared','VERIFY_GS_MANAGER_1.0.0.bat':'--local-uncompared --installed'}.items():
+            s=(v.ROOT/name).read_text();self.assertIn('py -3 -u packaging\\build_v1.py '+args+'\n',s);self.assertNotIn('--baseline',s)
+    def test_no_implicit_prompt(self):
+        with patch('builtins.input',side_effect=AssertionError('unexpected input')):
+            self.assertIsNone(v.options([])[1]);self.assertIsNone(v.options(['--verify'])[1]);self.assertIsNone(v.options(['--installed'])[1])
 if __name__=='__main__':unittest.main()
