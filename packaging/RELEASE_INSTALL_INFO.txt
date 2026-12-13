@@ -1,0 +1,20 @@
+GS Manager — Game Boy Pocket / Game Boy Color
+Version 1.0.0 | Community preview
+
+This independent application manages compatible GameShark cartridges.
+No cheat database, snapshots, original skins, firmware or drivers are bundled.
+New libraries start empty. Existing libraries and recovery history are retained.
+
+Close related applications and disconnect GB-Link-USB before installing.
+Setup installs program files and notices only. Uninstall the existing program
+normally before replacing it. User data is not an installer target.
+
+Maintainer testing: GameShark v3.1 with unofficial GB-Link-USB firmware 3.0.4;
+database backup and synchronization, skin installation (visual confirmation),
+snapshot backup and restoration. Other profiles and hardware remain untested.
+No GBA or N64 support. Experimental writes can corrupt data if interrupted.
+Back up first, follow prompts and preserve evidence if a transfer fails.
+
+Copyright (c) 2026 TJ Aldridge. Original owned code: MIT license.
+Third-party materials retain their own terms. Independent and unofficial.
+Unsigned installer; verify the checksum before installation.

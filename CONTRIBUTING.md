@@ -1,0 +1,3 @@
+# Contributing
+
+For future community development, work on separate branches and document changes, test results, hardware revision and adapter firmware. Keep read-only tests separate from operations that write cartridge data; use recoverable hardware and backups for write tests. Do not weaken authorization, recovery, device identity or hold checks. Add offline regression tests when changing transport or library behavior. Do not publish personal snapshots, raw cartridge data, firmware binaries, hardware identifiers, private logs or third-party assets without permission. Use synthetic fixtures for tests. The current supported scope is Game Boy Pocket / Game Boy Color; GBA and N64 require separate research, hardware and validation before support can be claimed. 

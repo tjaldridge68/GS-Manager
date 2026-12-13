@@ -1,0 +1,9 @@
+GS Manager — Game Boy Pocket / Game Boy Color
+Copyright (c) 2026 TJ Aldridge.
+Original application code is offered under the MIT License to the extent owned by TJ Aldridge. Third-party materials are subject to their own terms.
+
+Inspired by the original GameShark hardware and GameShark Online software, used as historical and technical references. We acknowledge the contributions of the original developers and distributors, including Datel and InterAct Accessories.
+GameShark and Nintendo names and marks belong to their respective rights holders. GS Manager is independent and unofficial, not affiliated with, sponsored by, endorsed by, or authorized by those rights holders or Nintendo. References identify hardware compatibility and historical context; no rights to original proprietary assets are claimed.
+
+Supports compatible Game Boy Pocket (GBP) and Game Boy Color (GBC) GameShark cartridges. Physical validation focused on GameShark v3.1; other revisions are not guaranteed. Game Boy Advance and Nintendo 64 cartridges are not currently supported.
+Third-party components retain their respective terms. See THIRD_PARTY_NOTICES/INDEX.txt.

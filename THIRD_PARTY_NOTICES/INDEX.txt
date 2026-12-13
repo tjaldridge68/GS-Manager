@@ -1,0 +1,105 @@
+GS Manager — third-party license and notice collection
+Game Boy Pocket / Game Boy Color
+Original license and notice texts preserved verbatim. Historical source candidates do not establish exact package build-commit provenance.
+
+Avalonia.Angle.Windows.Natives 2.1.25547.20250602 — LICENSE
+  license_candidate: 01_Avalonia.Angle.Windows.Natives_LICENSE.txt (cached exact-version package)
+
+Avalonia.Desktop 11.3.21 — MIT
+  license_candidate: 02_Avalonia.Desktop_licence.md.txt (nuspec commit)
+  notice_candidate: 03_Avalonia.Desktop_NOTICE.md.txt (nuspec commit)
+
+Avalonia.FreeDesktop 11.3.21 — MIT
+  license_candidate: 02_Avalonia.Desktop_licence.md.txt (nuspec commit)
+  notice_candidate: 03_Avalonia.Desktop_NOTICE.md.txt (nuspec commit)
+
+Avalonia.Native 11.3.21 — MIT
+  license_candidate: 02_Avalonia.Desktop_licence.md.txt (nuspec commit)
+  notice_candidate: 03_Avalonia.Desktop_NOTICE.md.txt (nuspec commit)
+
+Avalonia.Remote.Protocol 11.3.21 — MIT
+  license_candidate: 02_Avalonia.Desktop_licence.md.txt (nuspec commit)
+  notice_candidate: 03_Avalonia.Desktop_NOTICE.md.txt (nuspec commit)
+
+Avalonia.Skia 11.3.21 — MIT
+  license_candidate: 02_Avalonia.Desktop_licence.md.txt (nuspec commit)
+  notice_candidate: 03_Avalonia.Desktop_NOTICE.md.txt (nuspec commit)
+
+Avalonia.Themes.Fluent 11.3.21 — MIT
+  license_candidate: 02_Avalonia.Desktop_licence.md.txt (nuspec commit)
+  notice_candidate: 03_Avalonia.Desktop_NOTICE.md.txt (nuspec commit)
+
+Avalonia.Win32 11.3.21 — MIT
+  license_candidate: 02_Avalonia.Desktop_licence.md.txt (nuspec commit)
+  notice_candidate: 03_Avalonia.Desktop_NOTICE.md.txt (nuspec commit)
+
+Avalonia.X11 11.3.21 — MIT
+  license_candidate: 02_Avalonia.Desktop_licence.md.txt (nuspec commit)
+  notice_candidate: 03_Avalonia.Desktop_NOTICE.md.txt (nuspec commit)
+
+Avalonia 11.3.21 — MIT
+  license_candidate: 02_Avalonia.Desktop_licence.md.txt (nuspec commit)
+  notice_candidate: 03_Avalonia.Desktop_NOTICE.md.txt (nuspec commit)
+
+HarfBuzzSharp.NativeAssets.Win32 8.3.1.1 — MIT
+  license_candidate: 04_HarfBuzzSharp.NativeAssets.Win32_LICENSE.txt.txt (cached exact-version package)
+  notice_candidate: 05_HarfBuzzSharp.NativeAssets.Win32_THIRD-PARTY-NOTICES.txt.txt (cached exact-version package)
+
+HarfBuzzSharp 8.3.1.1 — MIT
+  license_candidate: 04_HarfBuzzSharp.NativeAssets.Win32_LICENSE.txt.txt (cached exact-version package)
+
+MicroCom.Runtime 0.11.0 — MIT
+  license_candidate: 06_MicroCom.Runtime_LICENSE.txt (last file commit at or before NuGet publication date; NOT exact package commit)
+
+Microsoft.Data.Sqlite.Core 10.0.14 — MIT
+  license_candidate: 07_Microsoft.Data.Sqlite.Core_LICENSE.TXT.txt (nuspec commit)
+
+Microsoft.Data.Sqlite 10.0.14 — MIT
+  license_candidate: 07_Microsoft.Data.Sqlite.Core_LICENSE.TXT.txt (nuspec commit)
+
+SQLitePCLRaw.bundle_e_sqlite3 2.1.13 — Apache-2.0
+  license_candidate: 08_SQLitePCLRaw.bundle_e_sqlite3_LICENSE.TXT.txt (last file commit at or before NuGet publication date; NOT exact package commit)
+  notice_candidate: 09_SQLitePCLRaw.bundle_e_sqlite3_NOTICE.TXT.txt (last file commit at or before NuGet publication date; NOT exact package commit)
+
+SQLitePCLRaw.core 2.1.13 — Apache-2.0
+  license_candidate: 08_SQLitePCLRaw.bundle_e_sqlite3_LICENSE.TXT.txt (last file commit at or before NuGet publication date; NOT exact package commit)
+  notice_candidate: 09_SQLitePCLRaw.bundle_e_sqlite3_NOTICE.TXT.txt (last file commit at or before NuGet publication date; NOT exact package commit)
+
+SQLitePCLRaw.lib.e_sqlite3 2.1.13 — Apache-2.0
+  license_candidate: 08_SQLitePCLRaw.bundle_e_sqlite3_LICENSE.TXT.txt (last file commit at or before NuGet publication date; NOT exact package commit)
+  notice_candidate: 09_SQLitePCLRaw.bundle_e_sqlite3_NOTICE.TXT.txt (last file commit at or before NuGet publication date; NOT exact package commit)
+
+SQLitePCLRaw.provider.e_sqlite3 2.1.13 — Apache-2.0
+  license_candidate: 08_SQLitePCLRaw.bundle_e_sqlite3_LICENSE.TXT.txt (last file commit at or before NuGet publication date; NOT exact package commit)
+  notice_candidate: 09_SQLitePCLRaw.bundle_e_sqlite3_NOTICE.TXT.txt (last file commit at or before NuGet publication date; NOT exact package commit)
+
+SkiaSharp.NativeAssets.Win32 2.88.9 — MIT
+  license_candidate: 04_HarfBuzzSharp.NativeAssets.Win32_LICENSE.txt.txt (cached exact-version package)
+  notice_candidate: 05_HarfBuzzSharp.NativeAssets.Win32_THIRD-PARTY-NOTICES.txt.txt (cached exact-version package)
+
+SkiaSharp 2.88.9 — MIT
+  license_candidate: 04_HarfBuzzSharp.NativeAssets.Win32_LICENSE.txt.txt (cached exact-version package)
+  notice_candidate: 05_HarfBuzzSharp.NativeAssets.Win32_THIRD-PARTY-NOTICES.txt.txt (cached exact-version package)
+
+System.CodeDom 10.0.0 — MIT
+  notice_candidate: 10_System.CodeDom_THIRD-PARTY-NOTICES.TXT.txt (cached exact-version package)
+  license_candidate: 07_Microsoft.Data.Sqlite.Core_LICENSE.TXT.txt (nuspec commit)
+
+System.IO.Ports 10.0.0 — MIT
+  notice_candidate: 10_System.CodeDom_THIRD-PARTY-NOTICES.TXT.txt (cached exact-version package)
+  license_candidate: 07_Microsoft.Data.Sqlite.Core_LICENSE.TXT.txt (nuspec commit)
+
+System.Management 10.0.0 — MIT
+  notice_candidate: 10_System.CodeDom_THIRD-PARTY-NOTICES.TXT.txt (cached exact-version package)
+  license_candidate: 07_Microsoft.Data.Sqlite.Core_LICENSE.TXT.txt (nuspec commit)
+
+Tmds.DBus.Protocol 0.21.3 — MIT
+  license_candidate: 11_Tmds.DBus.Protocol_COPYING.txt (nuspec commit)
+
+runtimepack.Microsoft.NETCore.App.Runtime.win-x64 10.0.15 — MIT
+  license_candidate: 12_runtimepack.Microsoft.NETCore.App.Runtime.win-x64_LICENSE.TXT.txt (cached exact-version package)
+  notice_candidate: 10_System.CodeDom_THIRD-PARTY-NOTICES.TXT.txt (cached exact-version package)
+
+Installer technology: Inno Setup — Jordan Russell and Martijn Laan.
+  Inno_Setup_LICENSE.txt
+  https://jrsoftware.org/
