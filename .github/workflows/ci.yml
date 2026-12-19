@@ -63,3 +63,52 @@ jobs:
       - name: Transitive dependency vulnerability assessment
         shell: bash
         run: dotnet list source/src/GameShark.Desktop/GameShark.Desktop.csproj package --vulnerable --include-transitive
+
+  verify-linux:
+    name: Linux integrity, build & offline tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        # Same immutable checkout pin + no credential persistence as the Windows job.
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET SDK (pinned to the validated version)
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: '10.0.404'
+
+      - name: Set up Python (pinned)
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+
+      # ORDERING IS LOAD-BEARING (mirrors the Windows job): check_source() walks
+      # the filesystem and any .NET build writes bin/obj under source/, so the
+      # integrity check and the packaging tests run BEFORE the first build step.
+      - name: Verify source integrity (before any build)
+        shell: bash
+        run: python3 -c "import sys; sys.path.insert(0, 'packaging'); import build_v1; print('source integrity OK:', len(build_v1.check_source()), 'files')"
+
+      - name: Run offline packaging tests (before any build)
+        shell: bash
+        run: python3 -m unittest discover -s packaging -p "test_*.py" -v
+
+      - name: Validate the Linux build script loads (no build, no hardware)
+        shell: bash
+        run: python3 packaging/build_linux.py --help >/dev/null && echo "build_linux.py loads OK"
+
+      - name: Compile application for linux-x64 (Release)
+        shell: bash
+        run: dotnet build source/src/GameShark.Desktop/GameShark.Desktop.csproj -c Release -r linux-x64 --nologo
+
+      - name: Run 36 offline guard checks (no hardware access)
+        shell: bash
+        run: dotnet run --project smoke/CommunitySmoke.csproj -c Release
+
+      # Assessment only: lists vulnerable transitive packages in the log. It does
+      # not fail the run (same policy as the Windows job).
+      - name: Transitive dependency vulnerability assessment
+        shell: bash
+        run: dotnet list source/src/GameShark.Desktop/GameShark.Desktop.csproj package --vulnerable --include-transitive
