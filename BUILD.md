@@ -67,3 +67,16 @@ py -3 -m unittest discover -s packaging -p "test_*.py" -v
 ```
 
 These synthetic tests do not run Inno Setup, dotnet or physical hardware. The final source/package must still pass the Windows build and installation check. No firmware, database, snapshots or original skins are included. Keep private evidence and release receipts out of GitHub source control. Publish only reviewed files and check the release checksum.
+
+## Manifest maintenance
+
+The strict packaging pipeline pins the SHA-256 of every production source input in `packaging/SOURCE_MANIFEST.json` (60 files) and requires the live `source/` tree to match it byte-for-byte (`build_v1.check_source`). It also pins *which* files may differ from the historical `packaging/BASELINE_SOURCE_MANIFEST.json`: a fixed set hardcoded in `check_source`. Regenerating `SOURCE_MANIFEST.json` alone is therefore not sufficient when a change touches files outside that set.
+
+To update the manifest after a legitimate source change:
+
+1. Start from a fresh checkout. Generated `bin`/`obj` under `source/` will fail the inventory check, so remove them or re-clone.
+2. Preview changes read-only: `py -3 packaging\regenerate_manifest.py`. It reports added, removed and modified files with hashes, shows the delta against the baseline, and writes nothing.
+3. If the preview is what you intend, re-run with `--write` to update `SOURCE_MANIFEST.json`. The baseline manifest is never modified, and nothing is committed or pushed.
+4. Check the baseline delta the preview printed. If your change added files outside the set pinned in `check_source`, the release build will still reject it. Reconciling that set (or the baseline for a new release) is a deliberate, reviewed change to `packaging/build_v1.py` and the manifests — do not bypass it.
+
+In CI, integrity verification and the packaging tests run before any .NET compile, because compiling writes `bin`/`obj` under `source/` and the inventory check walks the filesystem, not the git index. Preserve that ordering.
