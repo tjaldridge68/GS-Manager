@@ -1,0 +1,65 @@
+name: CI
+
+# Verifies GS Manager on every branch push and pull request so the strict
+# source-integrity check is never bypassed. This workflow never accesses
+# physical hardware, never compiles an installer, and never publishes a
+# release; it only builds and verifies.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# Least privilege: the workflow only reads the repository.
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Integrity, build & offline tests
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        # Pinned to an immutable commit SHA (the commit actions/checkout v4 points
+        # at). persist-credentials: false — this job never pushes, so the token is
+        # not written into git config.
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET SDK (pinned to the validated version)
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: '10.0.404'
+
+      - name: Set up Python (pinned)
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+
+      # ORDERING IS LOAD-BEARING. build_v1.check_source() walks the filesystem
+      # (not the git index), and any .NET compilation writes bin/obj under
+      # source/. The integrity check and packaging tests therefore run BEFORE
+      # the first build step, on a pristine checkout.
+      - name: Verify source integrity (before any build)
+        shell: bash
+        run: python -c "import sys; sys.path.insert(0, 'packaging'); import build_v1; print('source integrity OK:', len(build_v1.check_source()), 'files')"
+
+      - name: Run offline packaging tests (before any build)
+        shell: bash
+        run: python -m unittest discover -s packaging -p "test_*.py" -v
+
+      - name: Compile application (Release)
+        shell: bash
+        run: dotnet build source/src/GameShark.Desktop/GameShark.Desktop.csproj -c Release --nologo
+
+      - name: Run 36 offline guard checks (no hardware access)
+        shell: bash
+        run: dotnet run --project smoke/CommunitySmoke.csproj -c Release
+
+      # Assessment only: lists vulnerable transitive packages in the log. It does
+      # not fail the run; turning known vulnerabilities into a hard gate is a
+      # separate policy decision (see Phase271 review notes).
+      - name: Transitive dependency vulnerability assessment
+        shell: bash
+        run: dotnet list source/src/GameShark.Desktop/GameShark.Desktop.csproj package --vulnerable --include-transitive
