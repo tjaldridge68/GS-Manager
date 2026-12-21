@@ -1,7 +1,7 @@
 """Build GS Manager for Linux (Debian/Ubuntu x64) as a .deb package.
 
 Linux counterpart of build_v1.py. It mirrors the Windows pipeline's discipline:
-the strict source-integrity gate (build_v1.check_source), the 36 offline guard
+the strict source-integrity gate (build_v1.check_source), the offline guard
 checks, a deterministic self-contained publish, and checksummed output with a
 build receipt. It never accesses physical hardware and never bundles user data,
 firmware, cartridge databases, snapshots, skins or third-party assets.
@@ -16,6 +16,7 @@ Usage, from a fresh checkout on Debian-based x64 Linux:
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -72,15 +73,20 @@ def prepare(workspace):
 
 
 def run_guards(workspace):
-    """Run the 36 offline community guard checks (no hardware access)."""
+    """Run the offline community guard checks (no hardware access)."""
     env = dict(os.environ, DOTNET_CLI_TELEMETRY_OPTOUT='1', MSBUILDDISABLENODEREUSE='1')
     run_logged(['dotnet', 'run', '--project', str(workspace / 'smoke' / 'CommunitySmoke.csproj'),
                 '-c', 'Release', '--disable-build-servers'],
                workspace, 'LOCAL_LINUX_SMOKE.log', env)
     lines = (ROOT / 'LOCAL_LINUX_SMOKE.log').read_text(encoding='utf-8', errors='replace').splitlines()
-    b.req('PASS 36 community guard smoke checks; no hardware access' in lines,
-          'Expected smoke success line missing')
-    print('PASS 36 offline community guard checks.', flush=True)
+    # The smoke suite prints its own tally on the final line. Require exactly one
+    # well-formed success line without pinning the count, which legitimately changes
+    # as guards are added. A failed guard throws, so run_logged already fails the
+    # build before this check runs.
+    pattern = re.compile(r'PASS (\d+) community guard smoke checks; no hardware access')
+    summaries = [m for m in (pattern.fullmatch(l) for l in lines) if m]
+    b.req(len(summaries) == 1, 'Expected exactly one community guard smoke success line')
+    print('PASS ' + summaries[0].group(1) + ' offline community guard checks.', flush=True)
 
 
 def publish(workspace):
