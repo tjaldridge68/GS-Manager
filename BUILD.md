@@ -47,7 +47,7 @@ For installed verification, back up user data, close GS Manager, disconnect hard
 
 ## Building on Linux (Debian/Ubuntu)
 
-Linux packaging is an additive track. It reuses the same strict source-integrity gate (`build_v1.check_source`), the same 36 offline guard checks and the same self-contained .NET publish discipline as the Windows build, but produces a `.deb` instead of an Inno Setup installer. Nothing under `source/` is modified by the Linux track, so the pinned 60-file release inventory is untouched.
+Linux packaging is an additive track. It reuses the same strict source-integrity gate (`build_v1.check_source`), the same offline guard checks and the same self-contained .NET publish discipline as the Windows build, but produces a `.deb` instead of an Inno Setup installer. Nothing under `source/` is modified by the Linux track, so the pinned 60-file release inventory is untouched.
 
 Prerequisites on a Debian-based x64 system (Ubuntu 22.04 / 24.04 / 26.04 LTS or equivalent):
 
@@ -61,7 +61,7 @@ From a fresh checkout, at the repository root:
 python3 packaging/build_linux.py
 ```
 
-The script runs, in order: the strict source-integrity gate (the live `source/` tree must match `packaging/SOURCE_MANIFEST.json` byte-for-byte — 60 files), the 36 offline guard checks (no hardware access), a deterministic self-contained `linux-x64` publish, staging of the payload, and `dpkg-deb` packaging. The default bundle is `GSManager_1.0.1_Linux_x64` beside the repository and must not already exist; it contains `gsmanager_1.0.1_amd64.deb`, `SHA256SUMS.txt`, `LINUX_RUNTIME_SHA256.json` and `LINUX_BUILD_RECEIPT.json`. To verify an existing bundle without rebuilding:
+The script runs, in order: the strict source-integrity gate (the live `source/` tree must match `packaging/SOURCE_MANIFEST.json` byte-for-byte — 60 files), the offline guard checks (no hardware access), a deterministic self-contained `linux-x64` publish, staging of the payload, and `dpkg-deb` packaging. The default bundle is `GSManager_1.0.1_Linux_x64` beside the repository and must not already exist; it contains `gsmanager_1.0.1_amd64.deb`, `SHA256SUMS.txt`, `LINUX_RUNTIME_SHA256.json` and `LINUX_BUILD_RECEIPT.json`. To verify an existing bundle without rebuilding:
 
 ```bash
 python3 packaging/build_linux.py --verify

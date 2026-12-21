@@ -103,7 +103,7 @@ jobs:
         shell: bash
         run: dotnet build source/src/GameShark.Desktop/GameShark.Desktop.csproj -c Release -r linux-x64 --nologo
 
-      - name: Run 36 offline guard checks (no hardware access)
+      - name: Run offline guard checks (no hardware access)
         shell: bash
         run: dotnet run --project smoke/CommunitySmoke.csproj -c Release
 
