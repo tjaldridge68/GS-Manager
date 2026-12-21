@@ -45,6 +45,34 @@ The independent build checks the 60 production source inputs, runs the offline g
 
 For installed verification, back up user data, close GS Manager, disconnect hardware and uninstall an existing installation normally before installing the exact local build. `VERIFY_INSTALLED.bat` checks `%LOCALAPPDATA%\Programs\GSManager` against the local bundle, not personal library or hardware history. It will correctly fail if the installed files differ. The scripts do not install, uninstall, launch the application or access hardware automatically.
 
+## Building on Linux (Debian/Ubuntu)
+
+Linux packaging is an additive track. It reuses the same strict source-integrity gate (`build_v1.check_source`), the same offline guard checks and the same self-contained .NET publish discipline as the Windows build, but produces a `.deb` instead of an Inno Setup installer. Nothing under `source/` is modified by the Linux track, so the pinned 60-file release inventory is untouched.
+
+Prerequisites on a Debian-based x64 system (Ubuntu 22.04 / 24.04 / 26.04 LTS or equivalent):
+
+- .NET 10 SDK.
+- Python 3.
+- `dpkg-deb`, provided by `dpkg` and present on any Debian/Ubuntu system.
+
+From a fresh checkout, at the repository root:
+
+```bash
+python3 packaging/build_linux.py
+```
+
+The script runs, in order: the strict source-integrity gate (the live `source/` tree must match `packaging/SOURCE_MANIFEST.json` byte-for-byte — 60 files), the offline guard checks (no hardware access), a deterministic self-contained `linux-x64` publish, staging of the payload, and `dpkg-deb` packaging. The default bundle is `GSManager_1.0.1_Linux_x64` beside the repository and must not already exist; it contains `gsmanager_1.0.1_amd64.deb`, `SHA256SUMS.txt`, `LINUX_RUNTIME_SHA256.json` and `LINUX_BUILD_RECEIPT.json`. To verify an existing bundle without rebuilding:
+
+```bash
+python3 packaging/build_linux.py --verify
+```
+
+The `.deb` installs the self-contained application to `/opt/gsmanager/`, a `.desktop` launcher to `/usr/share/applications/`, and a `udev` rule to `/lib/udev/rules.d/99-gsmanager.rules`. The rule matches the GB-Link-USB adapter (USB VID `1209`, PID `b011`) and uses `TAG+="uaccess"`, so the locally-logged-in console user gets access through logind. It deliberately does **not** make the serial device world-writable and does **not** require adding the user to the `dialout` group. The post-install step reloads udev so an attached adapter works without a reboot.
+
+The build never accesses physical hardware and never bundles user data, firmware, cartridge databases, snapshots, skins or third-party assets. Like the Windows local build, this produces a development build; it is not evidence of a reviewed release.
+
+Before any public Linux release, resolve the items flagged `TODO(linux)` in `packaging/build_linux.py`: confirm the `Depends:` line against the target Ubuntu releases (ICU's soname differs per release — either depend on the matching `libicu` or publish with `InvariantGlobalization`), supply the `Maintainer:` email, and install an application icon (the `.desktop` entry's `Icon=` reference is a placeholder until one is added).
+
 ## Users downloading the published installer
 
 No SDK, Python, Inno Setup, source checkout or build scripts are needed to install the published Windows executable. Download `GSManager_Setup_win-x64.exe` and `SHA256SUMS.txt` from the same official project release and compare the installer hash before running it:
