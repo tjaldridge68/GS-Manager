@@ -122,7 +122,9 @@ def stage(published, data_root):
         if path.is_file():
             dest = appdir / path.relative_to(published)
             dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(path, dest)
+            # copy2, not copyfile: copyfile drops the mode bits (the destination
+            # gets the umask default), which would leave the apphost non-executable.
+            shutil.copy2(path, dest)
 
     # Desktop entry so the app appears in the launcher.
     apps = data_root / 'usr' / 'share' / 'applications'
