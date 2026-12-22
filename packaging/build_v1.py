@@ -3,7 +3,7 @@ Independent local builds are the default. The 1.0.0 historical runtime compariso
 is not applicable to this functional hotfix. Local verification does not establish
 equivalence to a published installer or release readiness.
 """
-import argparse, json, os, shutil, subprocess, tempfile
+import argparse, json, os, re, shutil, subprocess, tempfile
 from pathlib import Path
 import release_common as b
 ROOT=b.ROOT
@@ -59,8 +59,15 @@ def publish(w):
     src=w/'source';shutil.copytree(ROOT/'source',src);shutil.copytree(ROOT/'smoke',w/'smoke')
     env=dict(os.environ,DOTNET_CLI_TELEMETRY_OPTOUT='1',MSBUILDDISABLENODEREUSE='1')
     cmd(['dotnet','run','--project',str(w/'smoke/CommunitySmoke.csproj'),'-c','Release','--disable-build-servers'],w,ROOT/'LOCAL_V1_SMOKE.log',env)
-    b.req('PASS 36 community guard smoke checks; no hardware access' in (ROOT/'LOCAL_V1_SMOKE.log').read_text(encoding='utf-8',errors='replace').splitlines(),'Expected smoke success missing')
-    print('PASS 36 offline community guard checks.',flush=True)
+    lines=(ROOT/'LOCAL_V1_SMOKE.log').read_text(encoding='utf-8',errors='replace').splitlines()
+    # The smoke suite prints its own tally on the final line. Require exactly one
+    # well-formed success line without pinning the count, which legitimately changes
+    # as guards are added. A failed guard throws, so cmd() already fails the build
+    # before this check runs.
+    pattern=re.compile(r'PASS (\d+) community guard smoke checks; no hardware access')
+    summaries=[m for m in (pattern.fullmatch(l) for l in lines) if m]
+    b.req(len(summaries)==1,'Expected exactly one community guard smoke success line')
+    print('PASS '+summaries[0].group(1)+' offline community guard checks.',flush=True)
     out=w/'publish'
     cmd(['dotnet','publish',str(src/DESKTOP),'-c','Release','-r','win-x64','--self-contained','true','--disable-build-servers','-p:DebugType=None','-p:DebugSymbols=false','-p:CopyOutputSymbolsToPublishDirectory=false','-p:Deterministic=true','-p:PathMap='+str(src)+'=/_/gsmanager','-o',str(out)],src,ROOT/'LOCAL_V1_PUBLISH.log',env)
     b.req(not (out/'GSManager.exe').exists(),'Unexpected apphost');(out/'GameShark.Desktop.exe').rename(out/'GSManager.exe')

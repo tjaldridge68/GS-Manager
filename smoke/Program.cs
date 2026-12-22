@@ -72,5 +72,16 @@ try{
     Check(!IndependentDatabaseInstallation.ActiveReservation(local,library,attempt,changed),"different target denied");
     Check(IndependentDatabaseInstallation.FindRecovery(local,library,moved)==null,"reservation alone cannot authorize request recovery");
     Check(RepeatableSnapshotHistory.FindSnapshotRequestRecovery(local,library,adapter,true)==null,"private snapshot recovery route denied");
+    // The read-only database receive buffers on Linux: SerialPort.ReadByte() carries
+    // heavy per-byte overhead there, so the wire refills in blocks and one refill must
+    // serve a whole frame instead of one syscall per byte. Synthetic fixture; no hardware.
+    {
+        byte[] frame={0x47,0x42,0x01,0x02,0x00,0xAA,0xBB,0xCC,0xDD,0xEE};
+        int cursor=0;int refills=0;
+        var wire=new BufferedReadOnlyWire(_=>{},(buf,remaining)=>{refills++;int n=Math.Min(frame.Length-cursor,buf.Length);Array.Copy(frame,cursor,buf,0,n);cursor+=n;return n;},false);
+        var got=new byte[frame.Length];
+        for(int i=0;i<frame.Length;i++)got[i]=wire.ReadByte(TimeSpan.FromSeconds(1));
+        Check(got.SequenceEqual(frame)&&refills==1&&wire.ReadCalls==1,"buffered read-only receive serves a full frame from one refill");
+    }
     Console.WriteLine($"PASS {count} community guard smoke checks; no hardware access");
 }finally{Directory.Delete(root,true);}
