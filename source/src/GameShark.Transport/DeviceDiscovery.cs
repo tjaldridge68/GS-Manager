@@ -41,7 +41,9 @@ public static class DeviceDiscovery {
     static AdapterCandidate[] Linux(string[] ports){
         var result=new List<AdapterCandidate>();
         foreach(var port in ports){
-            var node=new DirectoryInfo(Path.Combine("/sys/class/tty",Path.GetFileName(port),"device"));
+            // Resolve the tty's own /sys/class/tty symlink, not its "device" child symlink:
+            // the device symlink's relative target mis-resolves through the class-symlink parent.
+            var node=new DirectoryInfo(Path.Combine("/sys/class/tty",Path.GetFileName(port)));
             if(!node.Exists)continue;
             var dir=node.ResolveLinkTarget(true) as DirectoryInfo;if(dir==null)continue;
             for(int depth=0;dir!=null&&depth<12;depth++,dir=dir.Parent){
