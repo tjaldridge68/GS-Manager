@@ -1,11 +1,11 @@
 {
-  "src/GameShark.Desktop/CheatPane.cs": "42a7a7fd21e960f0e9fc45ab290123191514704d82c02e2ccd39d71cd26b7e23",
+  "src/GameShark.Desktop/CheatPane.cs": "f8900026db7fd77d0b6077abc4683579fb62454fd8f0a5d3af707193c563309c",
   "src/GameShark.Desktop/ConflictDialog.cs": "c8aed5506af964d872699ee792c8ff3dd3a95232e5cb53479f56d25089985e08",
   "src/GameShark.Desktop/GSManager.ico": "e8648d71470f7e4414bd2cec0e69a1e9525508762c1010db7aedf19c9573af76",
   "src/GameShark.Desktop/GameShark.Desktop.csproj": "f910a239c8b235bcc7c42545f921c1107d10306b365a51c91b51e8dba218a2e6",
   "src/GameShark.Desktop/HandheldIcon.cs": "5051bc71f01bb781612f9bab3176500d0ec8c7f50404fe1c82defe1d1eef46f8",
   "src/GameShark.Desktop/HardwarePane.cs": "910526fdcbffeed18f11b43255c3bcfaeafb347420fb8263f17a0035506f2403",
-  "src/GameShark.Desktop/MainWindow.cs": "1533ebc29fcd8cf630b8c810c79c2d5145254ffca4278f8aca26c0a9e43b8c57",
+  "src/GameShark.Desktop/MainWindow.cs": "4d7953dec8b4734f5d0398f83ef1f2e803e8d668692908df7dc98647d5a792f0",
   "src/GameShark.Desktop/MasterPane.cs": "4aa0777fe481a51bd52595ae61c5d8c16c9454ab491cc1f9eddcdc194a51e1de",
   "src/GameShark.Desktop/Program.cs": "555938f9d13472b901efb52b3b430922fa3f6d03e0dab274e1b1e611d5ee7685",
   "src/GameShark.Desktop/RecordEditorDialog.cs": "210ca30b6e9f9590ebeec83f7dce6c158215872ad1f141d9a8cde5a237adc1a6",

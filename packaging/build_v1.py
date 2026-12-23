@@ -22,7 +22,7 @@ def names():
     a=read_json(PKG/'RUNTIME_FILES.json');b.req(len(a)==len(set(a))==247 and set(DOCS)<=set(a),'Bad runtime allowlist');return set(a)
 def check_source():
     old=read_json(PKG/'BASELINE_SOURCE_MANIFEST.json');new=read_json(PKG/'SOURCE_MANIFEST.json')
-    b.req(len(old)==60 and old.keys()==new.keys() and {k for k in old if old[k]!=new[k]}=={'src/GameShark.Desktop/HardwarePane.cs', 'src/GameShark.Transport/IndependentSkinInstallation.cs', 'src/GameShark.Transport/IndependentDatabaseInstallation.cs', 'src/GameShark.Transport/DeviceDiscovery.cs', 'src/GameShark.Desktop/GameShark.Desktop.csproj', 'src/GameShark.Transport/IndependentSnapshotInstallation.cs', 'src/GameShark.Transport/SnapshotBackupAttempt.cs', 'src/GameShark.Desktop/CheatPane.cs'},'Unexpected source delta')
+    b.req(len(old)==60 and old.keys()==new.keys() and {k for k in old if old[k]!=new[k]}=={'src/GameShark.Desktop/HardwarePane.cs', 'src/GameShark.Transport/IndependentSkinInstallation.cs', 'src/GameShark.Transport/IndependentDatabaseInstallation.cs', 'src/GameShark.Transport/DeviceDiscovery.cs', 'src/GameShark.Desktop/GameShark.Desktop.csproj', 'src/GameShark.Transport/IndependentSnapshotInstallation.cs', 'src/GameShark.Transport/SnapshotBackupAttempt.cs', 'src/GameShark.Desktop/CheatPane.cs', 'src/GameShark.Desktop/MainWindow.cs'},'Unexpected source delta')
     b.req(b.inventory(ROOT/'source')==new,'Source tree differs from release inventory; use fresh checkout')
     return new
 

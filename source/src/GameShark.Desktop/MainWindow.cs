@@ -74,7 +74,10 @@ public sealed class MainWindow:Window
         // Lock other tab headers during an async skin edit/transfer. The skin apply
         // delegate must not set the generic MainWindow busy flag before its own preflight.
         skins.BusyChanged+=()=>{cheatsTab.IsEnabled=snapshotsTab.IsEnabled=hardwareTab.IsEnabled=!skins.IsBusy;refreshSyncAvailability?.Invoke();};
-        Opened+=(_,_)=>hardwarePane.StartMonitoring();
+        // Opened windows can be taller than the screen (e.g. 820px on a 768px panel);
+        // shrink to the working area so nothing is stranded off-screen. Shrink-only.
+        void FitToScreen(){try{var wa=Screens?.All.FirstOrDefault()?.WorkingArea;if(wa is null)return;int h=wa.Value.Height,w=wa.Value.Width;if(w<400||h<400)return;if(Height>h)Height=h;if(Width>w)Width=w;}catch{}}
+        Opened+=(_,_)=>{FitToScreen();hardwarePane.StartMonitoring();};
         var header=new DockPanel{LastChildFill=true};
         var about=new Button{Content="About",VerticalAlignment=VerticalAlignment.Top};about.Click+=async(_,_)=>await ShowAbout();DockPanel.SetDock(about,Dock.Right);header.Children.Add(about);
         var mark=new Border{Background=new SolidColorBrush(Color.Parse("#182B4C")),BorderBrush=new SolidColorBrush(Color.Parse("#729BDB")),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(9),Width=52,Height=52,Margin=new Thickness(0,0,12,0),Child=new TextBlock{Text="GS",Foreground=Brushes.White,FontSize=22,FontWeight=FontWeight.Bold,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}};DockPanel.SetDock(mark,Dock.Left);header.Children.Add(mark);
