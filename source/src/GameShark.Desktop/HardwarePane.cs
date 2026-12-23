@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Styling;
 using GameShark.Transport;
 using GameShark.Library;
 using Avalonia.Threading;
@@ -72,7 +73,7 @@ public sealed class HardwarePane:UserControl {
         try{
             var current=IndependentReadOnly.Current();
             if(current!=IndependentReadOnlyState.Eligible){await ConflictDialog.Notice(owner,current==IndependentReadOnlyState.Enrolled?"Independent read-only access is already initialized.":"This is not an empty new installation. Existing or ambiguous history cannot be replaced. No records were changed.");return;}
-            if(!await ConflictDialog.Confirm(owner,"Initialize this new Windows profile for database and snapshot backups only? All cartridge writes remain disabled. This is not a way to clear recovery holds. Do not initialize a profile to bypass an unresolved operation on another profile or PC.","Initialize read-only access","New installation"))return;
+            if(!await ConflictDialog.Confirm(owner,"Initialize this new profile for database and snapshot backups only? All cartridge writes remain disabled. This is not a way to clear recovery holds. Do not initialize a profile to bypass an unresolved operation on another profile or PC.","Initialize read-only access","New installation"))return;
             await Task.Run(()=>{using var lease=RepeatableHistory.Acquire(PhysicalSync.Root);IndependentReadOnly.Enroll(IndependentReadOnly.LocalRoot,IndependentReadOnly.LibraryRoot,true);});
             baselineAdapter=null;sessionBaseline=null;startRead();report("Independent read-only installation initialized. No hardware access or write authorization.");
         }catch(Exception e){report("Initialization not completed: "+e.Message);await ConflictDialog.Notice(owner,"Initialization not completed: "+e.Message);}
@@ -279,7 +280,7 @@ public sealed class HardwarePane:UserControl {
         try{
             var a=new UploadAuthorization(candidate,ControlledUpload.Hash(workspace.Last),ControlledUpload.Hash(target),"");
             string consent=ControlledUpload.ConsentText(a);
-            var dialog=new Window{Title="Confirm database synchronization",Width=580,SizeToContent=SizeToContent.Height,CanResize=false,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=new SolidColorBrush(Color.Parse("#172A63"))};
+            var dialog=new Window{Title="Confirm database synchronization",Width=580,SizeToContent=SizeToContent.Height,CanResize=false,WindowStartupLocation=WindowStartupLocation.CenterOwner,RequestedThemeVariant=ThemeVariant.Dark,Background=new SolidColorBrush(Color.Parse("#172A63"))};
             var yes=new Button{Content="Authorize one write"};var no=new Button{Content="Cancel"};
             yes.Click+=(_,_)=>dialog.Close(true);no.Click+=(_,_)=>dialog.Close(false);
             dialog.Content=new StackPanel{Margin=new Thickness(18),Spacing=10,Children={new MainWindow.WarningIcon(),new TextBlock{Text="This experimental operation rewrites the entire 32 KiB cheat database. All pending changes will be written; all games will be inactive. A failure may corrupt the cartridge database. This uses the latest verified readback from this session without a duplicate pre-write read. Confirm the same cartridge is connected and no games or cheats have been changed on the handheld since that read. Keep the recovery adapter disconnected. Every attempt is recorded. Uncertain writes block further operations. No automatic retry.\n\nSelected adapter: "+candidate.Port+"\nProceed with synchronization?",TextWrapping=TextWrapping.Wrap},new StackPanel{Orientation=Orientation.Horizontal,Spacing=8,HorizontalAlignment=HorizontalAlignment.Right,Children={yes,no}}}};
@@ -325,7 +326,7 @@ public sealed class HardwarePane:UserControl {
         Busy(true);try{
             lockViews(true);
             var folder=await pickFolder();if(folder is null)return;
-            var dialog=new Window{Title="Confirm read-only database backup",Width=540,SizeToContent=SizeToContent.Height,CanResize=false,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=new SolidColorBrush(Color.Parse("#172A63"))};
+            var dialog=new Window{Title="Confirm read-only database backup",Width=540,SizeToContent=SizeToContent.Height,CanResize=false,WindowStartupLocation=WindowStartupLocation.CenterOwner,RequestedThemeVariant=ThemeVariant.Dark,Background=new SolidColorBrush(Color.Parse("#172A63"))};
             var yes=new Button{Content="Start one read-only backup",IsEnabled=false};var no=new Button{Content="Cancel"};
             var ready=new CheckBox{Content="I confirm the adapter and fresh Main Menu readiness."};
             ready.IsCheckedChanged+=(_,_)=>yes.IsEnabled=ready.IsChecked==true;
@@ -356,7 +357,7 @@ public sealed class HardwarePane:UserControl {
         Busy(true);bool started=false,progressActive=false;int confirmed=0;
         try{
             lockViews(true);var folder=await pickFolder();if(folder is null)return;
-            var dialog=new Window{Title="Back up stored snapshot",Width=540,SizeToContent=SizeToContent.Height,CanResize=false,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=new SolidColorBrush(Color.Parse("#172A63"))};
+            var dialog=new Window{Title="Back up stored snapshot",Width=540,SizeToContent=SizeToContent.Height,CanResize=false,WindowStartupLocation=WindowStartupLocation.CenterOwner,RequestedThemeVariant=ThemeVariant.Dark,Background=new SolidColorBrush(Color.Parse("#172A63"))};
             var yes=new Button{Content="Start backup"};var no=new Button{Content="Cancel"};yes.Click+=(_,_)=>dialog.Close(true);no.Click+=(_,_)=>dialog.Close(false);
             dialog.Content=new StackPanel{Margin=new Thickness(18),Spacing=12,Children={new MainWindow.WarningIcon(),new TextBlock{Text="Selected: "+candidate.Port+". Confirm a snapshot has already been captured. Power off the Game Boy and disconnect the adapter for at least 10 seconds; then reconnect with Game Boy off. Start both devices fresh with only the experimental adapter connected, then enter normal GameShark snapshot backup/read readiness (not the cheat database transfer screen). Do not reset or disconnect during transfer. This is read only and does not capture a new game state. No automatic retry.",TextWrapping=TextWrapping.Wrap},new StackPanel{Orientation=Orientation.Horizontal,Spacing=8,HorizontalAlignment=HorizontalAlignment.Right,Children={yes,no}}}};
             if(!await dialog.ShowDialog<bool>(owner))return;
@@ -388,7 +389,7 @@ public sealed class HardwarePane:UserControl {
         Busy(true);lockViews(true);bool active=false;int confirmed=0;
         try{
             async Task<bool> Ask(string caption,string message,string yesLabel,string noLabel="Cancel"){
-                var dialog=new Window{Title=caption,Width=580,SizeToContent=SizeToContent.Height,CanResize=false,WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=new SolidColorBrush(Color.Parse("#172A63"))};
+                var dialog=new Window{Title=caption,Width=580,SizeToContent=SizeToContent.Height,CanResize=false,WindowStartupLocation=WindowStartupLocation.CenterOwner,RequestedThemeVariant=ThemeVariant.Dark,Background=new SolidColorBrush(Color.Parse("#172A63"))};
                 bool chosen=false;var yes=new Button{Content=yesLabel};var no=new Button{Content=noLabel};yes.Click+=(_,_)=>{chosen=true;dialog.Close(true);};no.Click+=(_,_)=>{chosen=true;dialog.Close(false);};if(noLabel=="No")dialog.Closing+=(_,e)=>{if(!chosen)e.Cancel=true;};
                 dialog.Content=new StackPanel{Margin=new Thickness(18),Spacing=12,Children={new MainWindow.WarningIcon(),new TextBlock{Text=message,TextWrapping=TextWrapping.Wrap},new StackPanel{Orientation=Orientation.Horizontal,Spacing=8,HorizontalAlignment=HorizontalAlignment.Right,Children={yes,no}}}};
                 return await dialog.ShowDialog<bool>(owner);
