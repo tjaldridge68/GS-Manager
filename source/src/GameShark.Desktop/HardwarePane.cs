@@ -365,7 +365,7 @@ public sealed class HardwarePane:UserControl {
             progress.Maximum=225;progress.Value=0;readState.Text="Reading stored snapshot — 0/225 packets. Do not disconnect.";
             BackupProgressChanged?.Invoke(readState.Text,0,225);report(readState.Text);
             var elapsed=System.Diagnostics.Stopwatch.StartNew();
-            var result=await Task.Run(()=>SnapshotBackupAttempt.RunPhysical(folder,candidate,n=>Dispatcher.UIThread.Post(()=>{if(!progressActive)return;confirmed=n;progress.Value=n;readState.Text=$"Snapshot backup — {n}/225 packets confirmed.";BackupProgressChanged?.Invoke(readState.Text,n,225);}),bufferedReceive:false));
+            var result=await Task.Run(()=>SnapshotBackupAttempt.RunPhysical(folder,candidate,n=>Dispatcher.UIThread.Post(()=>{if(!progressActive)return;confirmed=n;progress.Value=n;readState.Text=$"Snapshot backup — {n}/225 packets confirmed.";BackupProgressChanged?.Invoke(readState.Text,n,225);}),bufferedReceive:OperatingSystem.IsLinux()));
             elapsed.Stop();
             progressActive=false;string evidence=result.Archive??result.Folder;
             if(result.Success){
@@ -398,7 +398,7 @@ public sealed class HardwarePane:UserControl {
             if(!await Ask("Detect cartridge and back up current snapshot","A fresh complete backup is required for every restoration. Power off the Game Boy, unplug the adapter for 10 seconds, reconnect both and prepare snapshot backup readiness. Keep the same cartridge inserted through the restore.","Start backup"))return;
             // Snapshot flash and cheat database are separate; retain the last cheat read.
             BackupProgressChanged?.Invoke("Reading current snapshot and cartridge identity",0,675);
-            var initial=await Task.Run(()=>SnapshotBackupAttempt.RunPhysical(destination,candidate,n=>Dispatcher.UIThread.Post(()=>BackupProgressChanged?.Invoke("Pre-restore backup",n,675))));
+            var initial=await Task.Run(()=>SnapshotBackupAttempt.RunPhysical(destination,candidate,n=>Dispatcher.UIThread.Post(()=>BackupProgressChanged?.Invoke("Pre-restore backup",n,675)),bufferedReceive:OperatingSystem.IsLinux()));
             if(!initial.Success||initial.ArchiveWarning is not null)throw new InvalidDataException("Mandatory detection backup failed; no restore attempted. "+initial.Error+" "+initial.ArchiveWarning);
             var identity=TransferIdentity.Require(initial.Native!.AsSpan(4,15).ToArray());string probeEvidence=initial.Archive??initial.Folder;
             report("Fresh pre-restore backup saved: "+probeEvidence);
