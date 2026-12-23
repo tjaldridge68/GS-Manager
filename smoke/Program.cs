@@ -83,5 +83,22 @@ try{
         for(int i=0;i<frame.Length;i++)got[i]=wire.ReadByte(TimeSpan.FromSeconds(1));
         Check(got.SequenceEqual(frame)&&refills==1&&wire.ReadCalls==1,"buffered read-only receive serves a full frame from one refill");
     }
+    // Snapshot receive on Linux now rides the same buffered wire (HardwarePane passes
+    // bufferedReceive on Linux). Lock in the snapshot allowlist and the buffered refill:
+    // the snapshot request must pass, a database request must be refused, and one refill
+    // must still serve a whole frame. Synthetic fixture; no hardware.
+    {
+        var snapWire=new BufferedReadOnlyWire(_=>{},(buf,remaining)=>0,true);
+        bool snapFrameAccepted=true;
+        try{snapWire.Write(Wire.Encode(1,new byte[]{0x5A}));}catch{snapFrameAccepted=false;}
+        Check(snapFrameAccepted,"buffered snapshot wire accepts the snapshot request frame");
+        Check(Denied(()=>snapWire.Write(Wire.Encode(1,new byte[]{0x64}))),"buffered snapshot wire rejects a database request frame");
+        byte[] snapReply={0x47,0x42,0x01,0x02,0x00,0xAA,0xBB,0xCC,0xDD,0xEE};
+        int snapCursor=0;int snapRefills=0;
+        var snapReadWire=new BufferedReadOnlyWire(_=>{},(buf,remaining)=>{snapRefills++;int n=Math.Min(snapReply.Length-snapCursor,buf.Length);Array.Copy(snapReply,snapCursor,buf,0,n);snapCursor+=n;return n;},true);
+        var snapGot=new byte[snapReply.Length];
+        for(int i=0;i<snapReply.Length;i++)snapGot[i]=snapReadWire.ReadByte(TimeSpan.FromSeconds(1));
+        Check(snapGot.SequenceEqual(snapReply)&&snapRefills==1&&snapReadWire.ReadCalls==1,"buffered snapshot receive serves a full frame from one refill");
+    }
     Console.WriteLine($"PASS {count} community guard smoke checks; no hardware access");
 }finally{Directory.Delete(root,true);}
