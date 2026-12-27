@@ -30,7 +30,9 @@ public sealed class HardwarePane:UserControl {
     public event Action<string,int,int>? BackupProgressChanged;
     public bool CanRestore=>!IsBusy&&candidates.Length==1&&verified is not null&&Equals(ports.SelectedItem,verified)&&(SnapshotRestoreHold.CanRepeatRestore(verified)||IndependentSnapshotInstallation.CanAccess(verified));
     public bool CanSnapshot=>!IsBusy&&candidates.Length==1&&verified is not null&&Equals(ports.SelectedItem,verified)&&PhysicalSync.CurrentState()==PhysicalGuardState.Available;
-    public bool CanApplySkin=>CanSnapshot||(!IsBusy&&candidates.Length==1&&verified is not null&&Equals(ports.SelectedItem,verified)&&IndependentSkinInstallation.CanAccess(verified));
+    // Skin access requires the independent skin authorization. CanSnapshot (PhysicalSync Available) is NOT a
+    // bypass: a held skin subsystem must route to the recovery/clear offer, not into a raw SkinTrial.Run throw.
+    public bool CanApplySkin=>!IsBusy&&candidates.Length==1&&verified is not null&&Equals(ports.SelectedItem,verified)&&IndependentSkinInstallation.CanAccess(verified);
     public bool CanBackup=>!IsBusy&&candidates.Length==1&&verified is not null&&Equals(ports.SelectedItem,verified)&&IndependentReadOnly.CanRead();
     void ShowGuard(){if(IndependentSnapshotInstallation.HasMarker()){writeState.Text=IndependentSnapshotInstallation.CanAccess()?"Independent experimental full access: backups, database synchronization, original skins and snapshot restoration. Snapshot readback required. Evidence: "+IndependentSnapshotInstallation.EvidenceRoot:"Independent write recovery required or installation evidence invalid. Preserve records; a blocked transfer command can offer recovery review. No new link operations.";SyncAvailabilityChanged?.Invoke();return;}if(IndependentDatabaseInstallation.HasMarker()){writeState.Text=IndependentDatabaseInstallation.CanAccess()?"Independent experimental database and original-skin access: backups, database synchronization and original skins enabled. Snapshot restoration remains disabled. Evidence: "+IndependentDatabaseInstallation.EvidenceRoot:"Independent write recovery required or installation evidence invalid. Preserve records; a blocked transfer command can offer recovery review. No new link operations.";SyncAvailabilityChanged?.Invoke();return;}if(IndependentSkinInstallation.HasMarker()){writeState.Text=IndependentSkinInstallation.CanAccess()?"Independent experimental skin access: backups and six original skins enabled. Database synchronization and snapshot restoration remain disabled. Evidence: "+IndependentSkinInstallation.EvidenceRoot:"Independent skin recovery required or installation evidence invalid. Preserve records; a blocked transfer command can offer recovery review. No new link operations.";SyncAvailabilityChanged?.Invoke();return;}var profile=IndependentReadOnly.Current();if(profile==IndependentReadOnlyState.Enrolled){writeState.Text="Independent read-only installation. Database and snapshot backups enabled after firmware verification; all cartridge writes remain disabled. Evidence: "+Path.Combine(IndependentReadOnly.LibraryRoot,"Evidence");SyncAvailabilityChanged?.Invoke();return;}if(profile==IndependentReadOnlyState.Eligible){writeState.Text="New installation detected. Choose a backup in Cheats or Snapshots to set up access. Cartridge writes require separate authorization.";SyncAvailabilityChanged?.Invoke();return;}writeState.Text="Synchronization: "+PhysicalSync.CurrentState()+". Evidence: "+PhysicalSync.Root+"\nSnapshot restoration history: "+RepeatableSnapshotHistory.Root+(RecoveryRequired?"\nRecovery review required. Preserve all evidence; no new link operations. A blocked transfer command can offer a recovery review when the evidence qualifies.":"\nPrivate reviewed access is not available in this candidate. Use the private build for existing reviewed history.");SyncAvailabilityChanged?.Invoke();}
     public bool IsBusy=>busy||probing;
@@ -193,7 +195,9 @@ public sealed class HardwarePane:UserControl {
     // User-directed fallback when no strict request-only recovery matches: clear a pending hold, then re-attempt
     // the last initiated transfer. "Cancel" abandons the attempt; the user can start again later. No evidence archived.
     async Task<bool> OfferClearHold(Window owner){
-        if(!HasReadyAdapter()||!canRead()||!RecoveryRequired)return false;
+        // Not gated on RecoveryRequired: holds are per-subsystem and CanRead() is an OR that stays open when any
+        // other leg is healthy. This offer self-gates on HasPendingHold below, so it only fires on a real hold.
+        if(!HasReadyAdapter()||!canRead())return false;
         bool snapshot=false,database=false,skin=false;
         Busy(true);lockViews(true);
         try{
@@ -268,7 +272,7 @@ public sealed class HardwarePane:UserControl {
         if(candidates.Length==0){string missing="No compatible GB-Link-USB device is detected. Connect the adapter and wait for automatic firmware verification.";report(missing);await ConflictDialog.Notice(owner,missing);return;}
         if(!HasReadyAdapter()){await ConflictDialog.Notice(owner,"Connect only one compatible GB-Link-USB and wait for firmware v3.0.4 verification.");return;}
         if(await OfferRecovery(owner))return;
-        if(RecoveryRequired&&await OfferClearHold(owner))return;
+        if(await OfferClearHold(owner))return;
         if(RecoveryRequired&&await OfferResetRecovery(owner))return;
         string message=RecoveryRequired?"Recovery review required before another link operation. No uniquely eligible recovery was found. Preserve all evidence; do not retry or initialize a different profile to bypass the hold.":"The selected operation is not authorized for this installation. Existing history cannot be replaced. Read cartridge cheats to set up database access when eligible.";
         report(message);await ConflictDialog.Notice(owner,message);
