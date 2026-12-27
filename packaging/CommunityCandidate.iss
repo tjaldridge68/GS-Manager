@@ -65,16 +65,69 @@ begin
   Result := ExpandConstant('{localappdata}\Programs\GSManager');
 end;
 
+function TrimTrailingBackslash(S: String): String;
+begin
+  Result := S;
+  while (Length(Result) > 0) and (Result[Length(Result)] = '\') do
+    Delete(Result, Length(Result), 1);
+end;
+
+function IsPreviousInstall(Destination: String): Boolean;
+var
+  InstallLocation: String;
+begin
+  Result := False;
+  if not FileExists(Destination + '\unins000.exe') then Exit;
+  if not RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\GSManager.Community.ReleaseCandidate_is1', 'InstallLocation', InstallLocation) then Exit;
+  if TrimTrailingBackslash(InstallLocation) <> TrimTrailingBackslash(Destination) then Exit;
+  Result := True;
+end;
+
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Destination: String;
+  ResultCode: Integer;
+  Waited: Integer;
 begin
   Result := 'Installation refused. The fixed program directory must be absent and must not traverse a redirected directory.';
   Destination := ExpandConstant('{app}');
   if CompareText(Destination, ExpectedInstallPath) <> 0 then Exit;
   if not NoReparseParents(Destination) then Exit;
-  if FileAttributesW(Destination) <> $FFFFFFFF then Exit;
-  if DirExists(Destination) or FileExists(Destination) then Exit;
+  if not (DirExists(Destination) or FileExists(Destination)) then
+  begin
+    Result := '';
+    Exit;
+  end;
+  if not IsPreviousInstall(Destination) then Exit;
+  if not WizardSilent then
+  begin
+    if SuppressibleMsgBox('GS Manager is already installed.' + #13#10#13#10 + 'The existing installation must be removed before this version can be installed.' + #13#10#13#10 + 'Remove it and continue?', mbConfirmation, MB_YESNO, IDNO) <> IDYES then
+    begin
+      Result := 'Installation cancelled. The existing GS Manager installation was not removed.';
+      Exit;
+    end;
+  end;
+  if not Exec(Destination + '\unins000.exe', '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', Destination, SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+  begin
+    Result := 'Installation refused. The previous version could not be uninstalled. Please close GS Manager and try again.';
+    Exit;
+  end;
+  if ResultCode <> 0 then
+  begin
+    Result := 'Installation refused. The previous version uninstaller failed (code ' + IntToStr(ResultCode) + '). Please close GS Manager and try again.';
+    Exit;
+  end;
+  Waited := 0;
+  while (Waited < 60000) and DirExists(Destination) do
+  begin
+    Sleep(500);
+    Waited := Waited + 500;
+  end;
+  if DirExists(Destination) then
+  begin
+    Result := 'Installation refused. The previous version could not be fully removed. Please close GS Manager and try again.';
+    Exit;
+  end;
   Result := '';
 end;
 
