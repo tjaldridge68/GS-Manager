@@ -2,19 +2,28 @@ using Microsoft.Data.Sqlite;
 namespace GameShark.Library;
 public static class LibraryLocation {
     public const string SkinFolderName="Skins";
+    // FileAttributes.ReparsePoint is Windows-only (never set on Unix), so the old guard
+    // was a silent no-op on Linux: symlinked skin folders/files slipped through.
+    // ResolveLinkTarget resolves symlinks (Unix) and junctions/reparse points (Windows)
+    // and returns null for ordinary paths, so the check behaves the same everywhere.
+    static bool IsLink(string path){
+        if(!Path.Exists(path))return false;
+        FileSystemInfo info=Directory.Exists(path)?new DirectoryInfo(path):new FileInfo(path);
+        return info.ResolveLinkTarget(returnFinalTarget:false) is not null;
+    }
     // Rename the old folder on the usual upgrade. If both exist, move only SKN
     // files without overwriting anything; unrelated legacy contents stay in place.
     static void PrepareSkins(string root){
         string old=Path.Combine(root,"Themes"),current=Path.Combine(root,SkinFolderName);
         foreach(string path in new[]{old,current}){
-            if(Path.Exists(path)&&(!Directory.Exists(path)||(File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0))
+            if(Path.Exists(path)&&(!Directory.Exists(path)||IsLink(path)))
                 throw new IOException("Skin storage must be an ordinary directory: "+path);
         }
         if(!Directory.Exists(old)){Directory.CreateDirectory(current);return;}
         if(!Directory.Exists(current)){Directory.Move(old,current);return;}
         var occupied=Directory.EnumerateFileSystemEntries(current).Select(Path.GetFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach(string source in Directory.EnumerateFiles(old).Where(p=>p.EndsWith(".skn",StringComparison.OrdinalIgnoreCase)).OrderBy(p=>p,StringComparer.OrdinalIgnoreCase).ThenBy(p=>p,StringComparer.Ordinal)){
-            if((File.GetAttributes(source)&FileAttributes.ReparsePoint)!=0)throw new IOException("Cannot migrate a linked skin file: "+source);
+            if(IsLink(source))throw new IOException("Cannot migrate a linked skin file: "+source);
             string name=Path.GetFileName(source),candidate=name;int suffix=1;
             while(occupied.Contains(candidate))candidate=Path.GetFileNameWithoutExtension(name)+" (legacy "+(suffix++)+")"+Path.GetExtension(name);
             File.Move(source,Path.Combine(current,candidate)); // no overwrite; source survives failure
