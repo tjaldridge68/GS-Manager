@@ -23,7 +23,7 @@ been established. See `VALIDATION.md` for the technical/hardware record and
 
 - The **unofficial GB-Link-USB adapter firmware 3.0.4** (experimental GameShark
   support), shipped as the release asset
-  `unofficial_gblink-v3.0.4-GAMESHARK-EXPERIMENTAL.uf2` in the **v1.0.0 and v1.0.1
+  `unofficial_gblink-v3.0.4-GAMESHARK-EXPERIMENTAL.uf2` in the **v1.0.0, v1.0.1 and v1.0.2
   GitHub releases**. It is **not bundled inside the installer**
   (`GSManager_Setup_*.exe`), but it **is distributed by this project** as a separate
   release asset. The firmware is **GPLv3-derived**, which is distinct from the
@@ -45,18 +45,19 @@ been established. See `VALIDATION.md` for the technical/hardware record and
 | Third-party notice completeness / provenance | `INDEX.txt` flags several entries as "candidates" and "NOT exact package commit" | **Open:** resolve notice provenance to exact package commits; confirm every distributed runtime file has a matching notice. |
 | Trademark review | Not performed | **Open:** review use of "GameShark", "GB-Link-USB", "Game Boy" and "Nintendo" marks in the name, UI and docs; do not imply affiliation or endorsement. |
 
-## Current release posture (1.0.1)
+## Current release posture (1.0.2)
 
-- Designation: Community Preview, Windows x64.
-- Signed: no. Verify the installer checksum before running.
+- Designation: Community Preview, Windows x64 and Linux x64 (.deb).
+- Signed: no. Verify the release checksum before running.
 - Bundled cheat database / snapshots / original skins / firmware: none.
 - Unofficial 3.0.4 firmware (GPLv3-derived): distributed as a separate release asset
-  (`.uf2`) in the v1.0.0 and v1.0.1 GitHub releases; not bundled inside the installer.
-  Corresponding-source/notice compliance is outstanding.
+  (`.uf2`) in the v1.0.0, v1.0.1 and v1.0.2 GitHub releases; not bundled inside the
+  installer or the .deb. Corresponding-source/notice compliance is outstanding.
 - Rights review: separate from technical verification; not asserted complete by
   the build.
-- Installation verified: maintainer-verified for 1.0.0 and the 1.0.1 local build;
-  see `VALIDATION.md` for the exact tested and untested physical scope.
+- Installation verified: maintainer-verified for 1.0.0, the 1.0.1 local build, and
+  the 1.0.2 Linux build on the maintainer's Ubuntu laptop; see `VALIDATION.md` for
+  the exact tested and untested physical scope.
 
 ## Rules
 

@@ -1,4 +1,4 @@
-"""Build GS Manager 1.0.1 on Windows, without user data or hardware access.
+"""Build GS Manager 1.0.2 on Windows, without user data or hardware access.
 Independent local builds are the default. The 1.0.0 historical runtime comparison
 is not applicable to this functional hotfix. Local verification does not establish
 equivalence to a published installer or release readiness.
@@ -8,9 +8,9 @@ from pathlib import Path
 import release_common as b
 ROOT=b.ROOT
 PKG=ROOT/'packaging'
-OUT='GSManager_1.0.1_Community_Preview'
-LOCAL_OUT='GSManager_1.0.1_Local_Build'
-VERSION='1.0.1'
+OUT='GSManager_1.0.2_Community_Preview'
+LOCAL_OUT='GSManager_1.0.2_Local_Build'
+VERSION='1.0.2'
 DESKTOP='src/GameShark.Desktop/GameShark.Desktop.csproj'
 ALLOWED={'GSManager.exe','GameShark.Desktop.dll','README.txt'}
 DOCS={'README.txt':PKG/'RELEASE_README.txt','VERIFY_PUBLISHED.py':PKG/'runtime_docs/VERIFY_PUBLISHED.py','LICENSE.txt':ROOT/'LICENSE.txt','ACKNOWLEDGMENTS.txt':ROOT/'ACKNOWLEDGMENTS.txt'}
@@ -83,15 +83,19 @@ def metadata(path,managed=False):
     return json.loads(result.stdout)
 
 def version_check(payload,artifact=None):
+    # Expected versions derive from VERSION (single source of truth): the .iss and
+    # csproj literals must agree with it, or this check fails the build.
     v={'GSManager.exe':metadata(payload/'GSManager.exe'),'GameShark.Desktop.dll':metadata(payload/'GameShark.Desktop.dll',True)}
+    file_version=VERSION+'.0'
+    numeric=[int(p) for p in VERSION.split('.')]+[0]
     for n,x in v.items():
-        b.req(x['file']=='1.0.1.0' and x['product'] in ('1.0.1','1.0.1.0'),'Unexpected product/file version: '+n+' '+str(x))
-    b.req(v['GameShark.Desktop.dll']['assembly']=='1.0.1.0','Unexpected assembly version')
+        b.req(x['file']==file_version and x['product'] in (VERSION,VERSION+'.0'),'Unexpected product/file version: '+n+' '+str(x))
+    b.req(v['GameShark.Desktop.dll']['assembly']==file_version,'Unexpected assembly version')
     if artifact:
         v['installer']=metadata(artifact)
         observed=v['installer']
         print('Installer version resource: '+json.dumps(observed,sort_keys=True),flush=True)
-        b.req(observed.get('file_numeric')==[1,0,1,0] and observed.get('product_numeric')==[1,0,1,0],
+        b.req(observed.get('file_numeric')==numeric and observed.get('product_numeric')==numeric,
               'Unexpected installer numeric file/product version: '+str(observed))
     return v
 
@@ -117,7 +121,7 @@ def build(runtime,out):
         (w/'payload').rename(result/'runtime');v=version_check(result/'runtime',artifact);rec=receipt(result/'runtime',artifact,baseline,v)
         write_json(result/'RELEASE_BUILD_RECEIPT.json',rec);(result/'SHA256SUMS.txt').write_text(rec['sha256']+'  '+b.SETUP+'\n',encoding='ascii')
         b.req(not out.exists(),'Output already exists');result.rename(out);completed=True
-        print('PASS 1.0.1 installer build. Changed runtime files: '+str(rec['changed_runtime_files']),flush=True)
+        print('PASS '+VERSION+' installer build. Changed runtime files: '+str(rec['changed_runtime_files']),flush=True)
     finally:
         if completed:
             try:shutil.rmtree(w)
@@ -133,8 +137,8 @@ def verify(runtime,out,installed=None):
     if installed is not None:
         actual=b.inventory(installed);exp=b.inventory(payload);extra=actual.keys()-exp.keys()
         b.req({'unins000.exe','unins000.dat'}<=extra<=b.UNINSTALL and all(actual.get(n)==h for n,h in exp.items()),'Installed files mismatch')
-        print('PASS installed 1.0.1 program files. Personal library not inspected.')
-    else:print('PASS 1.0.1 build bundle verification. Installation not tested.')
+        print('PASS installed '+VERSION+' program files. Personal library not inspected.')
+    else:print('PASS '+VERSION+' build bundle verification. Installation not tested.')
 
 def options(argv=None):
     p=argparse.ArgumentParser(description=__doc__)

@@ -1,4 +1,4 @@
-# Building GS Manager 1.0.1
+# Building GS Manager 1.0.2
 
 ## Prerequisites and independent compilation
 
@@ -39,7 +39,7 @@ py -3 packaging\build_v1.py --verify
 py -3 packaging\build_v1.py --installed
 ```
 
-The default output is `GSManager_1.0.1_Local_Build` beside the repository, containing the installer, `SHA256SUMS.txt`, `RELEASE_BUILD_RECEIPT.json` and `runtime/`. The output folder must not already exist when building. To build again, use a fresh checkout or move the old bundle elsewhere (keep it if needed for verification); alternatively pass `--output` with a new absolute directory to the Python command and use that same option for verification. Do not overwrite the published release assets with local build output.
+The default output is `GSManager_1.0.2_Local_Build` beside the repository, containing the installer, `SHA256SUMS.txt`, `RELEASE_BUILD_RECEIPT.json` and `runtime/`. The output folder must not already exist when building. To build again, use a fresh checkout or move the old bundle elsewhere (keep it if needed for verification); alternatively pass `--output` with a new absolute directory to the Python command and use that same option for verification. Do not overwrite the published release assets with local build output.
 
 The independent build checks the 60 production source inputs, runs the offline guard checks, publishes in a temporary folder, enforces the 247-file runtime allowlist, includes the existing notices, validates version metadata and compiles the seed-free installer. It performs no historical binary comparison. The receipt explicitly records that no baseline comparison was performed. Local verification checks the bundle against its locally generated receipt and manifest; it is not an independent authenticity check or proof of equivalence to the published installer. A different SDK, runtime or transitive dependency environment may change the output or cause the strict inventory checks to refuse packaging. Inspect `LOCAL_V1_SMOKE.log`, `LOCAL_V1_PUBLISH.log`, `LOCAL_V1_INSTALLER.log` and any retained temporary folder on failure. Do not bypass integrity checks. Modified application source needs reviewed manifests and tests before using this release packaging pipeline; the independent compilation instructions above are available for development.
 
@@ -61,7 +61,7 @@ From a fresh checkout, at the repository root:
 python3 packaging/build_linux.py
 ```
 
-The script runs, in order: the strict source-integrity gate (the live `source/` tree must match `packaging/SOURCE_MANIFEST.json` byte-for-byte — 60 files), the offline guard checks (no hardware access), a deterministic self-contained `linux-x64` publish, staging of the payload, and `dpkg-deb` packaging. The default bundle is `GSManager_1.0.1_Linux_x64` beside the repository and must not already exist; it contains `gsmanager_1.0.1_amd64.deb`, `SHA256SUMS.txt`, `LINUX_RUNTIME_SHA256.json` and `LINUX_BUILD_RECEIPT.json`. To verify an existing bundle without rebuilding:
+The script runs, in order: the strict source-integrity gate (the live `source/` tree must match `packaging/SOURCE_MANIFEST.json` byte-for-byte — 60 files), the offline guard checks (no hardware access), a deterministic self-contained `linux-x64` publish, staging of the payload, and `dpkg-deb` packaging. The default bundle is `GSManager_1.0.2_Linux_x64` beside the repository and must not already exist; it contains `gsmanager_1.0.2_amd64.deb`, `SHA256SUMS.txt`, `LINUX_RUNTIME_SHA256.json` and `LINUX_BUILD_RECEIPT.json`. To verify an existing bundle without rebuilding:
 
 ```bash
 python3 packaging/build_linux.py --verify

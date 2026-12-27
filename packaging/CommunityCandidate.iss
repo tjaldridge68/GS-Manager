@@ -1,14 +1,14 @@
-; GS Manager 1.0.1 Community Preview.
+; GS Manager 1.0.2 Community Preview.
 ; No user data migration, firmware, downloads, or application launch.
 [Setup]
 AppId=GSManager.Community.ReleaseCandidate
 AppName=GS Manager
-AppVersion=1.0.1
+AppVersion=1.0.2
 AppPublisher=TJ Aldridge
-VersionInfoVersion=1.0.1.0
-VersionInfoTextVersion=1.0.1.0
-VersionInfoProductVersion=1.0.1.0
-VersionInfoProductTextVersion=1.0.1
+VersionInfoVersion=1.0.2.0
+VersionInfoTextVersion=1.0.2.0
+VersionInfoProductVersion=1.0.2.0
+VersionInfoProductTextVersion=1.0.2
 DefaultDirName={localappdata}\Programs\GSManager
 DefaultGroupName=GS Manager
 DisableDirPage=yes

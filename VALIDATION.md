@@ -1,4 +1,10 @@
-# Validation record — GS Manager 1.0.1 hotfix
+# Validation record — GS Manager
+
+## 1.0.2 validation (current release)
+
+1.0.2 adds the Linux packaging track and the December 2026 field fixes. Maintainer hardware validation on Ubuntu 24.04 (1366×768 laptop, GameShark v3.1, unofficial GB-Link-USB firmware 3.0.4), December 25–26, 2026: cartridge read, database synchronization, snapshot backup and restoration (PhysicalVerified with exact readback and sealed history), and the user-clearable hold/recovery paths were exercised end-to-end; window geometry persistence and screen-adaptive scaling were exercised on the same panel. The release artifacts are built by the repository's release workflow (integrity gate, offline guards, deterministic self-contained publish on both platforms) from the tagged source; the Windows installer and Linux .deb are unsigned and distributed with SHA-256 checksums. Fresh-profile, second-adapter and same-adapter COM-reassignment scenarios remain physically untested. These are maintainer-reported results plus CI verification, not independent certification.
+
+## 1.0.1 hotfix validation
 
 1.0.1 addresses a maintainer-reported 1.0.0 defect: a second compatible GB-Link-USB on COM7 could read but not write because enrollment was associated with COM14. Existing enrollment fields remain historical provenance; the mirrored records and chained hashes are unchanged. Active writes and recovery still require exact attempt identity. New offline regression coverage checks different adapters, port reassignment, mixed enrollment endpoints, unchanged marker bytes, and cross-adapter pending-operation holds. The 1.0.1 Windows build, 36 offline guard checks, installed-program verification and physical skin restoration have since been completed and are recorded from maintainer results: skin restoration was confirmed on COM7 and again after switching back to COM14. Fresh-profile testing, same-adapter COM reassignment, and second-adapter database synchronization and snapshot restoration remain physically untested. As with the 1.0.0 record, these are maintainer-reported results, not independent certification.
 

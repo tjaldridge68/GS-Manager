@@ -1,13 +1,13 @@
 # GS Manager — Game Boy Pocket / Game Boy Color
 
-**Version 1.0.1 · Community Preview · Windows x64**
+**Version 1.0.2 · Community Preview · Windows x64 · Linux x64**
 
 GS Manager is an independent desktop companion for compatible GameShark cartridges. Manage a PC cheat library, back up and restore snapshots, preview and install supported original skins supplied by the user, and communicate with the cartridge using GB-Link-USB.
 
 ## Hardware requirements and limitations
 
 - Game Boy Pocket / Game Boy Color and a compatible GameShark cartridge. Maintainer testing focused on GameShark v3.1; other cartridge revisions are not guaranteed. GBA and N64 are not supported.
-- For physical cartridge operations, use a GB-Link-USB adapter with the separately distributed **unofficial experimental 3.0.4 firmware with GameShark support**. Do not assume an official firmware release with the same version number implements this protocol. Firmware is not included here. Follow the firmware maintainer's installation and recovery instructions; preserve applicable upstream licenses and corresponding source when redistributing firmware.
+- For physical cartridge operations, use a GB-Link-USB adapter with the separately distributed **unofficial experimental 3.0.4 firmware with GameShark support**. Do not assume an official firmware release with the same version number implements this protocol. The firmware is not bundled in the installers; it is distributed as a separate release asset (GPLv3-derived; see DISTRIBUTION_COMPLIANCE.md). Follow the firmware maintainer's installation and recovery instructions; preserve applicable upstream licenses and corresponding source when redistributing firmware.
 - Official upstream integration is not assumed; a future GS Manager update may be needed if the official GB-Link-USB project accepts GameShark support.
 - Physical writes are experimental and may corrupt cartridge contents if interrupted. Make backups, follow on-screen authorization and reset instructions, stop on errors, and preserve evidence. Never delete recovery history to bypass a hold.
 
@@ -19,7 +19,7 @@ New libraries start empty. Read or import your own cartridge cheat data. Supply 
 
 ## Source and build
 
-Four .NET projects under `source/src`: Desktop (Avalonia UI), Library (SQLite and cartridge data), Graphics (snapshot rendering), Transport (device communication, authorization and recovery). `smoke/` contains 36 offline guard checks. Run `BUILD.bat` from a fresh checkout to compile and package a local Windows installer; `VERIFY.bat` checks the local build and `VERIFY_INSTALLED.bat` checks that exact build after installation. None requires any historical development folder. See [BUILD.md](BUILD.md) for prerequisites, independent compilation, packaging. Users of the published installer do not need the source or batch files. Version 1.0.1 fixes permanent adapter/COM-port binding in independent write authorization. Existing enrollment and mirrored history remain unchanged; transfer-specific identity checks and recovery holds remain enforced. See VALIDATION.md for scope and limitations.
+Four .NET projects under `source/src`: Desktop (Avalonia UI), Library (SQLite and cartridge data), Graphics (snapshot rendering), Transport (device communication, authorization and recovery). `smoke/` contains offline guard checks (the count is not pinned). Run `BUILD.bat` from a fresh checkout to compile and package a local Windows installer; on Debian-based x64, `python3 packaging/build_linux.py` produces the `.deb` bundle; `VERIFY.bat` checks the local build and `VERIFY_INSTALLED.bat` checks that exact build after installation. None requires any historical development folder. See [BUILD.md](BUILD.md) for prerequisites, independent compilation, packaging. Users of the published installer do not need the source or batch files. Version 1.0.1 fixes permanent adapter/COM-port binding in independent write authorization. Existing enrollment and mirrored history remain unchanged; transfer-specific identity checks and recovery holds remain enforced. See VALIDATION.md for scope and limitations.
 
 ## License and attribution
 

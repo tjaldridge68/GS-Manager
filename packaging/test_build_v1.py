@@ -52,18 +52,18 @@ class ReleaseTest(unittest.TestCase):
         m=b.inventory(self.payload);m.pop('SHA256.json');v.write_json(self.payload/'SHA256.json',m)
         self.assertRaises(ValueError,v.check_payload,self.payload,None)
     def test_installer_guards(self):
-        s=(v.PKG/'CommunityCandidate.iss').read_text();self.assertIn('AppVersion=1.0.1',s);self.assertIn('VersionInfoTextVersion=1.0.1.0',s);self.assertIn('VersionInfoProductVersion=1.0.1.0',s);self.assertIn('VersionInfoProductTextVersion=1.0.1',s);self.assertIn('AppId=GSManager.Community.ReleaseCandidate',s);self.assertIn('NoReparseParents',s);self.assertNotIn('[UninstallDelete]',s);self.assertNotIn('Library.db',s)
+        s=(v.PKG/'CommunityCandidate.iss').read_text();self.assertIn('AppVersion=1.0.2',s);self.assertIn('VersionInfoTextVersion=1.0.2.0',s);self.assertIn('VersionInfoProductVersion=1.0.2.0',s);self.assertIn('VersionInfoProductTextVersion=1.0.2',s);self.assertIn('AppId=GSManager.Community.ReleaseCandidate',s);self.assertIn('NoReparseParents',s);self.assertNotIn('[UninstallDelete]',s);self.assertNotIn('Library.db',s)
     def test_version_metadata(self):
-        mock={'file':'1.0.1.0','product':'1.0.1','assembly':'1.0.1.0'}
+        mock={'file':'1.0.2.0','product':'1.0.2','assembly':'1.0.2.0'}
         with patch.object(v,'metadata',return_value=mock):self.assertEqual(len(v.version_check(self.payload)),2)
         with patch.object(v,'metadata',return_value=dict(mock,file='0.239.0.0')):self.assertRaises(ValueError,v.version_check,self.payload)
     def installer_metadata(self,**changes):
-        app={'file':'1.0.1.0','product':'1.0.1','assembly':'1.0.1.0'}
-        installer={'file':'1.0.1.0','product':'1.0.1','assembly':None,'file_numeric':[1,0,1,0],'product_numeric':[1,0,1,0]}
+        app={'file':'1.0.2.0','product':'1.0.2','assembly':'1.0.2.0'}
+        installer={'file':'1.0.2.0','product':'1.0.2','assembly':None,'file_numeric':[1,0,2,0],'product_numeric':[1,0,2,0]}
         installer.update(changes)
         return patch.object(v,'metadata',side_effect=[app,app,installer])
     def test_installer_text_format_does_not_override_numeric(self):
-        for text in ('1.0.1.0','1.0.1','1, 0, 0, 0','1.0.1.0 '):
+        for text in ('1.0.2.0','1.0.2','1, 0, 2, 0','1.0.2.0 '):
             with self.installer_metadata(file=text):
                 self.assertEqual(v.version_check(self.payload,self.root/b.SETUP)['installer']['file'],text)
     def test_installer_wrong_numeric_file_rejected(self):
