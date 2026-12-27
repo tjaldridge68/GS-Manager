@@ -12,7 +12,6 @@ public sealed record SnapshotRestoreAckDiagnostic(int Frame,bool FlashBoundary,i
 public sealed record SnapshotRestoreOutcome(int Exchanges,int FramesAcknowledged,int[] PossibleGroups,int[] AcknowledgedGroups,string? Error){
     public SnapshotRestoreAckDiagnostic? AckDiagnostic{get;init;}
     public bool AllFramesAcknowledged=>Error is null&&FramesAcknowledged==225&&AcknowledgedGroups.Length==14;
-    public bool ReadbackVerified=>false;
 }
 // Offline protocol core only. No IByteTransport, serial opener, USB mode or
 // cleanup path. The historical Phase102B write used the current snapshot's

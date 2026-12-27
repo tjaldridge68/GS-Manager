@@ -32,7 +32,7 @@ public static class LibraryLocation {
         if(!Directory.EnumerateFileSystemEntries(old).Any())Directory.Delete(old,false);
     }
     public static string Prepare(string documents,string legacy){
-        if(string.IsNullOrWhiteSpace(documents))throw new IOException("Windows Documents folder unavailable.");
+        if(string.IsNullOrWhiteSpace(documents))throw new IOException("User Documents folder unavailable.");
         string root=Path.Combine(documents,"GameShark Manager");Directory.CreateDirectory(root);
         string dest=Path.Combine(root,"Library.db"),source=Path.Combine(legacy,"Library.db");
         PrepareSkins(root);Directory.CreateDirectory(Path.Combine(root,"Evidence"));

@@ -35,8 +35,16 @@ public static class PhysicalSync {
             return !certificate.RootElement.GetProperty("replayOnly").GetBoolean()&&certificate.RootElement.GetProperty("sha256").GetString()==expectedTarget&&File.Exists(Path.Combine(observed,"completed.json"))&&ControlledUpload.Hash(File.ReadAllBytes(Path.Combine(observed,"database_complete.bin")))==expectedTarget;
         }catch{return false;}
     }
-    // Phase190: all four original snapshot attempts must remain intact; only sealed future attempts allow general access.
-    public static PhysicalGuardState CurrentState()=>PhysicalGuardState.ReservedOrUncertain;
+    // Phase190 migration lock removed per user directive (2026-12-24): a permanent ReservedOrUncertain is a lock
+    // that can never release and blocks normal use after any failed process. Compute the real guard state from
+    // disk instead: clean or absent is Available; any unfinished or ambiguous reservation fails closed.
+    public static PhysicalGuardState CurrentState(){try{
+        if(!Directory.Exists(Root))return PhysicalGuardState.Available;
+        var names=Directory.EnumerateFileSystemEntries(Root).Select(Path.GetFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        bool sync=names.Contains("sync_attempt.lock"),write=names.Contains("physical_write.lock"),ok=names.Contains("physical_sync_verified.json"),no=names.Contains("physical_sync_not_written.json");
+        if(sync||write||ok||no)return PhysicalGuardState.ReservedOrUncertain;
+        return PhysicalGuardState.Available;
+    }catch{return PhysicalGuardState.ReservedOrUncertain;}}
     public static void RequireSingle(AdapterCandidate selected,DeviceInventory inventory){DeviceDiscovery.RequirePresent(selected,inventory);if(inventory.Candidates.Length!=1)throw new InvalidOperationException("Connect only the experimental adapter before each session.");}
     public static byte[] RequireEditableTarget(CartridgeWorkspace workspace){
         if(!workspace.Ready||workspace.IsPreview||workspace.HasProvisionalMetadata||!workspace.Dirty)throw new InvalidDataException("A dirty live readback without preview metadata is required.");
@@ -52,7 +60,7 @@ public static class PhysicalSync {
         RequireSingle(authorization.Adapter,DeviceDiscovery.Scan());
         string root=independent?IndependentDatabaseInstallation.Reserve(IndependentReadOnly.LocalRoot,IndependentReadOnly.LibraryRoot,authorization):RepeatableHistory.Reserve(Root);
         bool Ready(SyncStage stage){if(!resetConfirmed(stage))return false;if(independent?!IndependentDatabaseInstallation.ActiveReservation(IndependentReadOnly.LocalRoot,IndependentReadOnly.LibraryRoot,root,authorization):!ReviewedRecovery.MatchesAll(OriginalRoot,Phase166Root,Phase168Root))throw new InvalidDataException("Reviewed prior evidence changed.");RequireSingle(authorization.Adapter,DeviceDiscovery.Scan());return true;}
-        IByteTransport Open(SyncStage stage){if(stage==SyncStage.BeforeUpload)throw new InvalidOperationException("Upload uses the private serial path.");if(independent&&!IndependentDatabaseInstallation.ActiveReservation(IndependentReadOnly.LocalRoot,IndependentReadOnly.LibraryRoot,root,authorization))throw new InvalidDataException("Independent database reservation changed before readback.");RequireSingle(authorization.Adapter,DeviceDiscovery.Scan());return new SerialReadTransport(authorization.Adapter,false);}
+        IByteTransport Open(SyncStage stage){if(stage==SyncStage.BeforeUpload)throw new InvalidOperationException("Upload uses the private serial path.");if(independent&&!IndependentDatabaseInstallation.ActiveReservation(IndependentReadOnly.LocalRoot,IndependentReadOnly.LibraryRoot,root,authorization))throw new InvalidDataException("Independent database reservation changed before readback.");RequireSingle(authorization.Adapter,DeviceDiscovery.Scan());return OperatingSystem.IsLinux()?SerialReadTransport.OpenBufferedBackup(authorization.Adapter,false):new SerialReadTransport(authorization.Adapter,false);}
         var result=SyncCoordinator.Run(root,workspace,authorization,Ready,Open,Thread.Sleep,true,progress,session);
         string? archive=null,warning=null;SessionBaseline? next=null;
         try{

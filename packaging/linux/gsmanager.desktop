@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=GS Manager
+Comment=GameShark cartridge management for Game Boy Pocket and Color
+Exec=/opt/gsmanager/gsmanager
+Icon=gsmanager
+Terminal=false
+Categories=Utility;
+StartupNotify=true

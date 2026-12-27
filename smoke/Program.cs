@@ -24,7 +24,10 @@ var local=Path.Combine(root,"local");var library=Path.Combine(root,"library");Di
 var adapter=new AdapterCandidate("COM99","synthetic-offline-adapter");var other=new AdapterCandidate("COM98","different-offline-adapter");var moved=adapter with{Port="COM97"};var invalid=new AdapterCandidate("",adapter.Identity);
 try{
     Check(!ReviewedRecovery.MatchesAll(local,local,local),"private reviewed database gate closed");
-    Check(PhysicalSync.CurrentState()==PhysicalGuardState.ReservedOrUncertain&&!SnapshotRestoreHold.CurrentAnchors(adapter)&&!SnapshotRestoreHold.CanRepeatRestore(adapter),"private snapshot and database access closed");
+    // Phase190 permanent CurrentState lock removed per user directive (2026-12-24): CurrentState now computes from
+    // disk (clean/absent => Available, unfinished reservation => ReservedOrUncertain). Snapshot/database access
+    // control is still verified here via SnapshotRestoreHold, which is environment-independent.
+    Check(!SnapshotRestoreHold.CurrentAnchors(adapter)&&!SnapshotRestoreHold.CanRepeatRestore(adapter),"private snapshot and database access closed");
     Check(!SkinTrial.AllReviewed(local,local,local,local,adapter),"private skin gate closed");
     Check(!typeof(PhysicalSync).Assembly.GetManifestResourceNames().Any(x=>x.StartsWith("ReviewedPhase",StringComparison.Ordinal)),"historical guard resources absent");
     Check(typeof(PhysicalSync).Assembly.GetType("GameShark.Transport.ReviewedSnapshotRecovery")==null,"private recovery implementation absent");
@@ -61,8 +64,11 @@ try{
     Check(IndependentSnapshotInstallation.ActiveReservation(local,library,hold,snapshotFolder,other,targetHash),"snapshot reservation on replacement adapter valid");
     Check(!IndependentSnapshotInstallation.ActiveReservation(local,library,hold,snapshotFolder,adapter,targetHash)&&!IndependentSnapshotInstallation.ActiveReservation(local,library,hold,snapshotFolder,moved,targetHash),"snapshot active reservation requires exact endpoint");
     Check(new[]{adapter,other,moved}.All(c=>!IndependentSnapshotInstallation.Available(local,library,c)&&!IndependentDatabaseInstallation.Available(local,library,c)&&!IndependentSkinInstallation.Available(local,library,c)),"pending snapshot blocks all adapters and write modes");
-    // Remove only disposable test fixtures to exercise other independent scenarios.
-    Directory.Delete(hold,true);Directory.Delete(snapshotFolder,true);File.Delete(Path.Combine(library,"Evidence",IndependentSnapshotInstallation.EvidenceName,"Witnesses",Path.GetFileName(hold)+".reservation.json"));
+    // User-directed clear of the pending snapshot hold (transient-failure recovery) restores access.
+    Check(IndependentSnapshotInstallation.HasPendingHold(local,library),"pending snapshot hold detected");
+    Check(IndependentSnapshotInstallation.ClearPendingHold(local,library),"pending snapshot hold cleared");
+    Check(!IndependentSnapshotInstallation.HasPendingHold(local,library),"snapshot hold no longer pending");
+    Check(new[]{adapter,other,moved}.All(c=>IndependentSnapshotInstallation.Available(local,library,c)&&IndependentDatabaseInstallation.Available(local,library,c)&&IndependentSkinInstallation.Available(local,library,c)),"cleared snapshot hold restores all write modes");
     // A mirrored synthetic skin reservation is provenance, not a completed skin write.
     string skinHistory=Path.Combine(local,IndependentSkinInstallation.HistoryName);Directory.CreateDirectory(skinHistory);
     string skinId="attempt_"+Guid.NewGuid().ToString("N");string skinFolder=Path.Combine(skinHistory,skinId);Directory.CreateDirectory(skinFolder);
@@ -74,6 +80,20 @@ try{
     Check(new[]{adapter,other,moved}.All(c=>!IndependentSnapshotInstallation.Available(local,library,c)&&!IndependentDatabaseInstallation.Available(local,library,c)&&!IndependentSkinInstallation.Available(local,library,c)),"pending skin blocks all adapters and write modes");
     File.Delete(skinWitness);Check(!IndependentSkinInstallation.ValidProfile(local,library,other),"missing skin witness fails closed");
     Directory.Delete(skinHistory,true);File.Delete(skinHistory+".started.json");
+    // User-directed clear of a pending skin hold restores the skin gate.
+    {
+        string skinHistory2=Path.Combine(local,IndependentSkinInstallation.HistoryName);Directory.CreateDirectory(skinHistory2);
+        string skinId2="attempt_"+Guid.NewGuid().ToString("N");string skinFolder2=Path.Combine(skinHistory2,skinId2);Directory.CreateDirectory(skinFolder2);
+        File.WriteAllText(skinHistory2+".started.json","Phase210 physical skin history");
+        byte[] skinRes2=System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new{attempt=skinId2,adapter=other,sha256=targetHash,physical=true,utc=DateTimeOffset.UtcNow});
+        string skinWit2=Path.Combine(library,"Evidence",IndependentSkinInstallation.EvidenceName,"Witnesses",skinId2+".reservation.json");
+        File.WriteAllBytes(skinFolder2+".reservation.json",skinRes2);File.WriteAllBytes(Path.Combine(skinFolder2,"reservation.json"),skinRes2);File.WriteAllBytes(skinWit2,skinRes2);
+        Check(!IndependentSkinInstallation.Available(local,library,adapter),"pending skin hold blocks");
+        Check(IndependentSkinInstallation.HasPendingHold(local,library),"pending skin hold detected");
+        Check(IndependentSkinInstallation.ClearPendingHold(local,library),"pending skin hold cleared");
+        Check(!IndependentSkinInstallation.HasPendingHold(local,library),"skin hold no longer pending");
+        Check(IndependentSkinInstallation.Available(local,library,adapter),"cleared skin hold restores access");
+    }
     string mirror=Path.Combine(library,IndependentSnapshotInstallation.MarkerName);byte[] raw=File.ReadAllBytes(mirror);File.Delete(mirror);
     Check(!IndependentSnapshotInstallation.Available(local,library,adapter)&&!IndependentDatabaseInstallation.Available(local,library,adapter)&&!IndependentSkinInstallation.Available(local,library,adapter),"missing snapshot authorization mirror blocks all writes");File.WriteAllBytes(mirror,raw);
     var auth=new UploadAuthorization(moved,ControlledUpload.Hash(new byte[]{1}),ControlledUpload.Hash(new byte[]{2}),"");auth=auth with{Consent=ControlledUpload.ConsentText(auth)};
@@ -87,7 +107,40 @@ try{
     var changed=auth with{TargetSha256=ControlledUpload.Hash(new byte[]{3})};changed=changed with{Consent=ControlledUpload.ConsentText(changed)};
     Check(!IndependentDatabaseInstallation.ActiveReservation(local,library,attempt,changed),"different target denied");
     Check(IndependentDatabaseInstallation.FindRecovery(local,library,moved)==null,"reservation alone cannot authorize request recovery");
+    // User-directed clear of the pending database hold restores access.
+    Check(IndependentDatabaseInstallation.HasPendingHold(local,library),"pending database hold detected");
+    Check(IndependentDatabaseInstallation.ClearPendingHold(local,library),"pending database hold cleared");
+    Check(!IndependentDatabaseInstallation.HasPendingHold(local,library),"database hold no longer pending");
+    Check(IndependentDatabaseInstallation.Available(local,library,adapter),"cleared database hold restores access");
     Check(RepeatableSnapshotHistory.FindSnapshotRequestRecovery(local,library,adapter,true)==null,"private snapshot recovery route denied");
+    // The read-only database receive buffers on Linux: SerialPort.ReadByte() carries
+    // heavy per-byte overhead there, so the wire refills in blocks and one refill must
+    // serve a whole frame instead of one syscall per byte. Synthetic fixture; no hardware.
+    {
+        byte[] frame={0x47,0x42,0x01,0x02,0x00,0xAA,0xBB,0xCC,0xDD,0xEE};
+        int cursor=0;int refills=0;
+        var wire=new BufferedReadOnlyWire(_=>{},(buf,remaining)=>{refills++;int n=Math.Min(frame.Length-cursor,buf.Length);Array.Copy(frame,cursor,buf,0,n);cursor+=n;return n;},false);
+        var got=new byte[frame.Length];
+        for(int i=0;i<frame.Length;i++)got[i]=wire.ReadByte(TimeSpan.FromSeconds(1));
+        Check(got.SequenceEqual(frame)&&refills==1&&wire.ReadCalls==1,"buffered read-only receive serves a full frame from one refill");
+    }
+    // Snapshot receive on Linux now rides the same buffered wire (HardwarePane passes
+    // bufferedReceive on Linux). Lock in the snapshot allowlist and the buffered refill:
+    // the snapshot request must pass, a database request must be refused, and one refill
+    // must still serve a whole frame. Synthetic fixture; no hardware.
+    {
+        var snapWire=new BufferedReadOnlyWire(_=>{},(buf,remaining)=>0,true);
+        bool snapFrameAccepted=true;
+        try{snapWire.Write(Wire.Encode(1,new byte[]{0x5A}));}catch{snapFrameAccepted=false;}
+        Check(snapFrameAccepted,"buffered snapshot wire accepts the snapshot request frame");
+        Check(Denied(()=>snapWire.Write(Wire.Encode(1,new byte[]{0x64}))),"buffered snapshot wire rejects a database request frame");
+        byte[] snapReply={0x47,0x42,0x01,0x02,0x00,0xAA,0xBB,0xCC,0xDD,0xEE};
+        int snapCursor=0;int snapRefills=0;
+        var snapReadWire=new BufferedReadOnlyWire(_=>{},(buf,remaining)=>{snapRefills++;int n=Math.Min(snapReply.Length-snapCursor,buf.Length);Array.Copy(snapReply,snapCursor,buf,0,n);snapCursor+=n;return n;},true);
+        var snapGot=new byte[snapReply.Length];
+        for(int i=0;i<snapReply.Length;i++)snapGot[i]=snapReadWire.ReadByte(TimeSpan.FromSeconds(1));
+        Check(snapGot.SequenceEqual(snapReply)&&snapRefills==1&&snapReadWire.ReadCalls==1,"buffered snapshot receive serves a full frame from one refill");
+    }
     // Regression (Linux port, W3): linked skin storage must be rejected on every platform.
     // The previous guard tested FileAttributes.ReparsePoint, which is never set on Unix, so
     // a symlinked Skins folder was silently followed on Linux. The cross-platform IsLink guard

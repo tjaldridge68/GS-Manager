@@ -8,7 +8,6 @@ namespace GameShark.Transport;
 public sealed record UploadAuthorization(AdapterCandidate Adapter,string BaselineSha256,string TargetSha256,string Consent);
 public sealed record ControlledUploadResult(string Folder,UploadOutcome? Outcome,bool IdleConfirmed,bool RequestMayHaveBeenSent,string? Error){
     public bool AcceptedRequiresReadback=>Error is null&&IdleConfirmed&&Outcome?.AllFramesAcknowledged==true;
-    public bool ReadbackVerified=>false;
 }
 public static class ControlledUpload {
     public static string Hash(byte[] data)=>Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant();
@@ -77,14 +76,36 @@ public static class ControlledUpload {
     // from the fixed preflight, authorized upload plan and successful cleanup above.
     sealed class PhysicalPort:IByteTransport,IDisposable{
         readonly SerialPort serial;
+        // Linux charges ~0.8 ms per ReadByte (syscall + ReadTimeout re-set on every byte);
+        // the read path already batches through BufferedReadOnlyWire. Mirror that batching
+        // here so the full 32 KiB write stops paying it per response byte. Commands, framing,
+        // GPIO validation, waits and the budget are unchanged; Windows keeps byte-at-a-time.
+        readonly byte[] buffer=new byte[128];int position,length;
+        readonly bool bufferedReceive=OperatingSystem.IsLinux();
         public PhysicalPort(AdapterCandidate selected){
             var inventory=DeviceDiscovery.Scan();DeviceDiscovery.RequirePresent(selected,inventory);
             if(inventory.Candidates.Length!=1)throw new InvalidDataException("Connect only the experimental adapter");
             serial=new SerialPort(selected.Port,115200,Parity.None,8,StopBits.One){Handshake=Handshake.None,DtrEnable=true,RtsEnable=true,ReadTimeout=150,WriteTimeout=1000};
             try{serial.Open();}catch{serial.Dispose();throw;}
         }
-        public void Write(byte[] frame)=>serial.Write(frame,0,frame.Length);
-        public byte ReadByte(TimeSpan remaining){var timer=Stopwatch.StartNew();while(true){var left=remaining-timer.Elapsed;if(left<=TimeSpan.Zero)throw new TimeoutException("Serial receive deadline");serial.ReadTimeout=Math.Clamp((int)Math.Ceiling(left.TotalMilliseconds),1,150);try{int b=serial.ReadByte();if(b<0)throw new EndOfStreamException();return (byte)b;}catch(TimeoutException){if(timer.Elapsed>=remaining)throw;}}}
+        public void Write(byte[] frame){if(bufferedReceive&&position!=length)throw new InvalidDataException("Unread buffered CDC bytes before write");serial.Write(frame,0,frame.Length);}
+        public byte ReadByte(TimeSpan remaining)=>bufferedReceive?ReadBuffered(remaining):ReadDirect(remaining);
+        byte ReadDirect(TimeSpan remaining){var timer=Stopwatch.StartNew();while(true){var left=remaining-timer.Elapsed;if(left<=TimeSpan.Zero)throw new TimeoutException("Serial receive deadline");serial.ReadTimeout=Math.Clamp((int)Math.Ceiling(left.TotalMilliseconds),1,150);try{int b=serial.ReadByte();if(b<0)throw new EndOfStreamException();return (byte)b;}catch(TimeoutException){if(timer.Elapsed>=remaining)throw;}}}
+        byte ReadBuffered(TimeSpan remaining){
+            if(remaining<=TimeSpan.Zero)throw new TimeoutException("Serial receive deadline");
+            if(position!=length)return buffer[position++];
+            var timer=Stopwatch.StartNew();
+            while(true){
+                var left=remaining-timer.Elapsed;
+                if(left<=TimeSpan.Zero)throw new TimeoutException("Serial receive deadline");
+                serial.ReadTimeout=Math.Clamp((int)Math.Ceiling(left.TotalMilliseconds),1,150);
+                int n;try{n=serial.Read(buffer,0,Math.Clamp(serial.BytesToRead,1,buffer.Length));}catch(TimeoutException){n=0;}
+                if(n<0||n>buffer.Length)throw new InvalidDataException("Invalid buffered receive length");
+                position=0;length=n;
+                if(timer.Elapsed>=remaining)throw new TimeoutException("Serial receive deadline");
+                if(n>0)return buffer[position++];
+            }
+        }
         public void Dispose()=>serial.Dispose();
     }
 }

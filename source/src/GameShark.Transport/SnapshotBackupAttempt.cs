@@ -30,7 +30,7 @@ public static class SnapshotBackupAttempt {
         var result=Run(root,adapter.Port+" | "+adapter.Identity,()=>{
             PhysicalSync.RequireSingle(adapter,DeviceDiscovery.Scan());return bufferedReceive?SerialReadTransport.OpenBufferedBackup(adapter,true):new SerialReadTransport(adapter,false,true);
         },Thread.Sleep,progress);
-        if(!bufferedReceive&&result.Success&&result.ArchiveWarning is null&&result.Archive is not null)PhysicalReceipts.Add(result,adapter);return result;
+        if(result.Success&&result.ArchiveWarning is null&&result.Archive is not null)PhysicalReceipts.Add(result,adapter);return result;
     }
     // Replay entry accepts a modeled transport. Only RunPhysical opens hardware.
     public static SnapshotBackupResult Run(string root,string identity,Func<IByteTransport> open,Action<int> wait,Action<int>? progress=null){

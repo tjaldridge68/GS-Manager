@@ -17,7 +17,10 @@ public static class IndependentReadOnly {
         if(!Plain(local,true))return false;
         foreach(var p in Directory.EnumerateFileSystemEntries(local)){
             string n=Path.GetFileName(p);
-            if(n==MarkerName||n=="manager_session.lock"){if(!Plain(p,false))return false;continue;}
+            // manager_session.lock and window.json are ordinary app-managed state (session lock; persisted
+            // window geometry from MainWindow.SaveWindowState, rewritten on every close). Both are benign and
+            // must not fail the independent-enrollment cleanliness gate, or every launch would re-block sync.
+            if(n==MarkerName||n=="manager_session.lock"||n=="window.json"){if(!Plain(p,false))return false;continue;}
             if(skin&&(n==IndependentSkinInstallation.MarkerName||n==IndependentSkinInstallation.HistoryName+".started.json")){if(!Plain(p,false))return false;continue;}
             if(skin&&n==IndependentSkinInstallation.HistoryName){if(!Plain(p,true))return false;continue;}
             if(database&&(n==IndependentDatabaseInstallation.MarkerName||n==IndependentDatabaseInstallation.HistoryName+".started.json")){if(!Plain(p,false))return false;continue;}

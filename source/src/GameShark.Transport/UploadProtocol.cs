@@ -9,7 +9,6 @@ public sealed record UploadSample(byte Tx,byte Early,byte[] Capture);
 public sealed record UploadEvent(string Kind,int Sequence,int Exchange);
 public sealed record UploadOutcome(int Exchanges,int FramesAcknowledged,int[] PossibleGroups,int[] AcknowledgedGroups,string? Error) {
     public bool AllFramesAcknowledged=>Error is null&&FramesAcknowledged==128;
-    public bool ReadbackVerified=>false;
     public int[] AmbiguousGroups=>PossibleGroups.Except(AcknowledgedGroups).ToArray();
 }
 public static class UploadProtocol {

@@ -1,0 +1,16 @@
+# GS Manager - GB-Link-USB adapter serial access.
+#
+# The GB-Link-USB adapter enumerates as a USB serial device with vendor 0x1209
+# and product 0xb011 (the same identity DeviceDiscovery matches on Windows and
+# Linux). On Debian/Ubuntu the resulting /dev/ttyUSB* / /dev/ttyACM* node is
+# root:dialout 0660 by default, so an ordinary user cannot open it.
+#
+# TAG+="uaccess" is the safe, desktop-friendly mechanism: it grants access to
+# the user logged in at the local console via logind. It deliberately avoids
+# MODE="0666" (world-writable serial) and avoids forcing a fixed dialout-group
+# membership. SYMLINK gives a stable /dev/gsmanager name regardless of the
+# ttyUSB number the kernel happens to assign.
+#
+# Installed by the .deb to /lib/udev/rules.d/99-gsmanager.rules; the postinst
+# reloads udev so the rule applies without a reboot.
+SUBSYSTEM=="tty", ATTRS{idVendor}=="1209", ATTRS{idProduct}=="b011", TAG+="uaccess", SYMLINK+="gsmanager"

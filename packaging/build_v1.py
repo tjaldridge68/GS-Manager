@@ -3,7 +3,7 @@ Independent local builds are the default. The 1.0.0 historical runtime compariso
 is not applicable to this functional hotfix. Local verification does not establish
 equivalence to a published installer or release readiness.
 """
-import argparse, json, os, shutil, subprocess, tempfile
+import argparse, json, os, re, shutil, subprocess, tempfile
 from pathlib import Path
 import release_common as b
 ROOT=b.ROOT
@@ -22,7 +22,7 @@ def names():
     a=read_json(PKG/'RUNTIME_FILES.json');b.req(len(a)==len(set(a))==247 and set(DOCS)<=set(a),'Bad runtime allowlist');return set(a)
 def check_source():
     old=read_json(PKG/'BASELINE_SOURCE_MANIFEST.json');new=read_json(PKG/'SOURCE_MANIFEST.json')
-    b.req(len(old)==60 and old.keys()==new.keys() and {k for k in old if old[k]!=new[k]}=={'src/GameShark.Desktop/HardwarePane.cs', 'src/GameShark.Transport/IndependentSkinInstallation.cs', 'src/GameShark.Transport/IndependentDatabaseInstallation.cs', 'src/GameShark.Transport/DeviceDiscovery.cs', 'src/GameShark.Desktop/GameShark.Desktop.csproj', 'src/GameShark.Transport/IndependentSnapshotInstallation.cs', 'src/GameShark.Library/LibraryLocation.cs'},'Unexpected source delta')
+    b.req(len(old)==60 and old.keys()==new.keys() and {k for k in old if old[k]!=new[k]}=={'src/GameShark.Desktop/HardwarePane.cs', 'src/GameShark.Transport/IndependentSkinInstallation.cs', 'src/GameShark.Transport/IndependentDatabaseInstallation.cs', 'src/GameShark.Transport/DeviceDiscovery.cs', 'src/GameShark.Desktop/GameShark.Desktop.csproj', 'src/GameShark.Transport/IndependentSnapshotInstallation.cs', 'src/GameShark.Transport/SnapshotBackupAttempt.cs', 'src/GameShark.Desktop/CheatPane.cs', 'src/GameShark.Desktop/MainWindow.cs', 'src/GameShark.Library/LibraryLocation.cs', 'src/GameShark.Desktop/ConflictDialog.cs', 'src/GameShark.Transport/ControlledUpload.cs', 'src/GameShark.Transport/IndependentReadOnly.cs', 'src/GameShark.Transport/PhysicalSync.cs', 'src/GameShark.Transport/SnapshotRestoreProtocol.cs', 'src/GameShark.Transport/SnapshotRestoreSession.cs', 'src/GameShark.Transport/UploadProtocol.cs'},'Unexpected source delta')
     b.req(b.inventory(ROOT/'source')==new,'Source tree differs from release inventory; use fresh checkout')
     return new
 
@@ -59,8 +59,15 @@ def publish(w):
     src=w/'source';shutil.copytree(ROOT/'source',src);shutil.copytree(ROOT/'smoke',w/'smoke')
     env=dict(os.environ,DOTNET_CLI_TELEMETRY_OPTOUT='1',MSBUILDDISABLENODEREUSE='1')
     cmd(['dotnet','run','--project',str(w/'smoke/CommunitySmoke.csproj'),'-c','Release','--disable-build-servers'],w,ROOT/'LOCAL_V1_SMOKE.log',env)
-    b.req('PASS 37 community guard smoke checks; no hardware access' in (ROOT/'LOCAL_V1_SMOKE.log').read_text(encoding='utf-8',errors='replace').splitlines(),'Expected smoke success missing')
-    print('PASS 37 offline community guard checks.',flush=True)
+    lines=(ROOT/'LOCAL_V1_SMOKE.log').read_text(encoding='utf-8',errors='replace').splitlines()
+    # The smoke suite prints its own tally on the final line. Require exactly one
+    # well-formed success line without pinning the count, which legitimately changes
+    # as guards are added. A failed guard throws, so cmd() already fails the build
+    # before this check runs.
+    pattern=re.compile(r'PASS (\d+) community guard smoke checks; no hardware access')
+    summaries=[m for m in (pattern.fullmatch(l) for l in lines) if m]
+    b.req(len(summaries)==1,'Expected exactly one community guard smoke success line')
+    print('PASS '+summaries[0].group(1)+' offline community guard checks.',flush=True)
     out=w/'publish'
     cmd(['dotnet','publish',str(src/DESKTOP),'-c','Release','-r','win-x64','--self-contained','true','--disable-build-servers','-p:DebugType=None','-p:DebugSymbols=false','-p:CopyOutputSymbolsToPublishDirectory=false','-p:Deterministic=true','-p:PathMap='+str(src)+'=/_/gsmanager','-o',str(out)],src,ROOT/'LOCAL_V1_PUBLISH.log',env)
     b.req(not (out/'GSManager.exe').exists(),'Unexpected apphost');(out/'GameShark.Desktop.exe').rename(out/'GSManager.exe')
