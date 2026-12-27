@@ -4,7 +4,7 @@
   "src/GameShark.Desktop/GSManager.ico": "e8648d71470f7e4414bd2cec0e69a1e9525508762c1010db7aedf19c9573af76",
   "src/GameShark.Desktop/GameShark.Desktop.csproj": "832fa7b47b09969794a95dccaff238da9ccf85a1bbb03063e4a462a3e9e50fd0",
   "src/GameShark.Desktop/HandheldIcon.cs": "5051bc71f01bb781612f9bab3176500d0ec8c7f50404fe1c82defe1d1eef46f8",
-  "src/GameShark.Desktop/HardwarePane.cs": "48ed263b97e84605570873ca029090520f6e3d200ec8c7e8089a6b043a9b822b",
+  "src/GameShark.Desktop/HardwarePane.cs": "cc9753609a3b1a1a988452f3e83114c200572008ef35cd27696bae64c5c6a01a",
   "src/GameShark.Desktop/MainWindow.cs": "25b46d52ca8431db5659a53d222954726773d62d854396101ab080af93b67fce",
   "src/GameShark.Desktop/MasterPane.cs": "4aa0777fe481a51bd52595ae61c5d8c16c9454ab491cc1f9eddcdc194a51e1de",
   "src/GameShark.Desktop/Program.cs": "555938f9d13472b901efb52b3b430922fa3f6d03e0dab274e1b1e611d5ee7685",

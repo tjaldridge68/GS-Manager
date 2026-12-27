@@ -481,8 +481,10 @@ public sealed class HardwarePane:UserControl {
             var destination=await pickFolder();if(destination is null)return;
             if(!await Ask("Detect cartridge and back up current snapshot","A fresh complete backup is required for every restoration. Power off the Game Boy, unplug the adapter for 10 seconds, reconnect both and prepare snapshot backup readiness. Keep the same cartridge inserted through the restore.","Start backup"))return;
             // Snapshot flash and cheat database are separate; retain the last cheat read.
-            BackupProgressChanged?.Invoke("Reading current snapshot and cartridge identity",0,675);
-            var initial=await Task.Run(()=>SnapshotBackupAttempt.RunPhysical(destination,candidate,n=>Dispatcher.UIThread.Post(()=>BackupProgressChanged?.Invoke("Pre-restore backup",n,675)),bufferedReceive:OperatingSystem.IsLinux()));
+            progress.Maximum=675;progress.Value=0;readState.Text="Pre-restore backup — reading current snapshot and cartridge identity";BackupProgressChanged?.Invoke(readState.Text,0,675);
+            bool backupActive=true;
+            var initial=await Task.Run(()=>SnapshotBackupAttempt.RunPhysical(destination,candidate,n=>Dispatcher.UIThread.Post(()=>{if(!backupActive)return;readState.Text=$"Pre-restore backup — {n}/225 acknowledged packets; total {n}/675.";progress.Value=n;BackupProgressChanged?.Invoke(readState.Text,n,675);}),bufferedReceive:OperatingSystem.IsLinux()));
+            backupActive=false;
             if(!initial.Success||initial.ArchiveWarning is not null)throw new InvalidDataException("Mandatory detection backup failed; no restore attempted. "+initial.Error+" "+initial.ArchiveWarning);
             var identity=TransferIdentity.Require(initial.Native!.AsSpan(4,15).ToArray());string probeEvidence=initial.Archive??initial.Folder;
             report("Fresh pre-restore backup saved: "+probeEvidence);
