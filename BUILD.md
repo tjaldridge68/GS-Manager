@@ -17,7 +17,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Publish failed' }
 Rename-Item .\local-build\GameShark.Desktop.exe GSManager.exe
 ```
 
-Expect `PASS 36 community guard smoke checks; no hardware access`. Keep all published files together; keep managed assembly and config names unchanged. Do not commit logs, binaries or user data. The published directory is suitable for local development, not evidence of a reviewed release.
+Expect `PASS 37 community guard smoke checks; no hardware access`. Keep all published files together; keep managed assembly and config names unchanged. Do not commit logs, binaries or user data. The published directory is suitable for local development, not evidence of a reviewed release.
 
 ## Build a local Windows installer — no private development files needed
 
@@ -25,7 +25,7 @@ Use a fresh checkout or extracted GitHub source archive (without `bin` or `obj` 
 
 | Script | Purpose |
 | --- | --- |
-| `BUILD.bat` | Run the 36 offline guard checks, publish and package a local installer, then verify the build bundle. |
+| `BUILD.bat` | Run the 37 offline guard checks, publish and package a local installer, then verify the build bundle. |
 | `VERIFY.bat` | Verify the local build bundle again without installing or compiling anything. |
 | `VERIFY_INSTALLED.bat` | After installing that exact local build, check its installed program files. |
 | `BUILD_GS_MANAGER_1.0.0.bat` | Compatibility alias for `BUILD.bat`. |

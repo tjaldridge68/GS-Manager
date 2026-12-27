@@ -1,8 +1,24 @@
 using GameShark.Transport;
+using GameShark.Library;
 // All enrollment/history tests use disposable paths. No device discovery or serial calls.
 int count=0;
 void Check(bool ok,string name){if(!ok)throw new Exception(name);count++;Console.WriteLine("PASS community: "+name);}
 bool Denied(Action action){try{action();return false;}catch(InvalidOperationException){return true;}catch(InvalidDataException){return true;}}
+// Directory link for the skin-storage regression below: a real symlink on Unix, a junction
+// on Windows (mklink /J needs no admin rights and is still a reparse point that
+// ResolveLinkTarget resolves). Returns false only if the platform cannot make a link.
+bool TryCreateDirLink(string link,string target){
+    try{
+        if(Environment.OSVersion.Platform==PlatformID.Win32NT){
+            var psi=new System.Diagnostics.ProcessStartInfo("cmd.exe","/c mklink /J \""+link+"\" \""+target+"\""){UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true,CreateNoWindow=true};
+            using var p=System.Diagnostics.Process.Start(psi);
+            p?.WaitForExit();
+            return Directory.Exists(link);
+        }
+        Directory.CreateSymbolicLink(link,target);
+        return true;
+    }catch{return false;}
+}
 var root=Path.Combine(Path.GetTempPath(),"gs226_smoke_"+Guid.NewGuid().ToString("N"));
 var local=Path.Combine(root,"local");var library=Path.Combine(root,"library");Directory.CreateDirectory(local);Directory.CreateDirectory(Path.Combine(library,"Evidence"));
 var adapter=new AdapterCandidate("COM99","synthetic-offline-adapter");var other=new AdapterCandidate("COM98","different-offline-adapter");var moved=adapter with{Port="COM97"};var invalid=new AdapterCandidate("",adapter.Identity);
@@ -72,5 +88,18 @@ try{
     Check(!IndependentDatabaseInstallation.ActiveReservation(local,library,attempt,changed),"different target denied");
     Check(IndependentDatabaseInstallation.FindRecovery(local,library,moved)==null,"reservation alone cannot authorize request recovery");
     Check(RepeatableSnapshotHistory.FindSnapshotRequestRecovery(local,library,adapter,true)==null,"private snapshot recovery route denied");
+    // Regression (Linux port, W3): linked skin storage must be rejected on every platform.
+    // The previous guard tested FileAttributes.ReparsePoint, which is never set on Unix, so
+    // a symlinked Skins folder was silently followed on Linux. The cross-platform IsLink guard
+    // (ResolveLinkTarget) must reject symlinks (Unix) and junctions (Windows) alike.
+    var w3docs=Path.Combine(root,"w3-docs");Directory.CreateDirectory(w3docs);
+    var w3mgr=Path.Combine(w3docs,"GameShark Manager");Directory.CreateDirectory(w3mgr);
+    var w3target=Path.Combine(w3mgr,"real-target");Directory.CreateDirectory(w3target);
+    var w3skins=Path.Combine(w3mgr,LibraryLocation.SkinFolderName);
+    bool w3linked=TryCreateDirLink(w3skins,w3target);
+    bool w3rejected=false;
+    if(w3linked){try{LibraryLocation.Prepare(w3docs,Path.Combine(root,"w3-legacy"));}catch(IOException){w3rejected=true;}}
+    Check(!w3linked||w3rejected,"linked skin storage rejected on this platform");
+    if(w3linked){try{Directory.Delete(w3skins);}catch{ }}
     Console.WriteLine($"PASS {count} community guard smoke checks; no hardware access");
 }finally{Directory.Delete(root,true);}
