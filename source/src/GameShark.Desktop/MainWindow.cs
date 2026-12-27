@@ -25,6 +25,7 @@ public sealed class MainWindow:Window
     private SnapshotEntry[] shown=[]; private SnapshotEntry? selected;private WriteableBitmap? bitmap;
     private bool busy,closeDialogOpen,allowClose;
     private System.Action? refreshSyncAvailability;
+    private LayoutTransformControl? rootScaleHost;
     private async System.Threading.Tasks.Task ShowAbout()
     {
         var dialog=new Window{Title="About GS Manager",Width=560,SizeToContent=SizeToContent.Height,CanResize=false,WindowStartupLocation=WindowStartupLocation.CenterOwner,RequestedThemeVariant=ThemeVariant.Dark,Icon=Icon};
@@ -74,21 +75,19 @@ public sealed class MainWindow:Window
         // Lock other tab headers during an async skin edit/transfer. The skin apply
         // delegate must not set the generic MainWindow busy flag before its own preflight.
         skins.BusyChanged+=()=>{cheatsTab.IsEnabled=snapshotsTab.IsEnabled=hardwareTab.IsEnabled=!skins.IsBusy;refreshSyncAvailability?.Invoke();};
-        // Opened windows can be taller than the screen (e.g. 820px on a 768px panel);
-        // shrink to the working area so nothing is stranded off-screen. Shrink-only.
-        void FitToScreen(){try{var wa=Screens?.All.FirstOrDefault()?.WorkingArea;if(wa is null)return;int h=wa.Value.Height,w=wa.Value.Width;if(w<400||h<400)return;if(Height>h)Height=h;if(Width>w)Width=w;}catch{}}
-        Opened+=(_,_)=>{FitToScreen();hardwarePane.StartMonitoring();};
+        // Adapt geometry and UI scale to the screen on open; the default 820px-tall window can exceed a small panel.
+        Opened+=(_,_)=>{AdaptToScreen();hardwarePane.StartMonitoring();};
         var header=new DockPanel{LastChildFill=true};
         var about=new Button{Content="About",VerticalAlignment=VerticalAlignment.Top};about.Click+=async(_,_)=>await ShowAbout();DockPanel.SetDock(about,Dock.Right);header.Children.Add(about);
-        var mark=new Border{Background=new SolidColorBrush(Color.Parse("#182B4C")),BorderBrush=new SolidColorBrush(Color.Parse("#729BDB")),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(9),Width=52,Height=52,Margin=new Thickness(0,0,12,0),Child=new TextBlock{Text="GS",Foreground=Brushes.White,FontSize=22,FontWeight=FontWeight.Bold,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}};DockPanel.SetDock(mark,Dock.Left);header.Children.Add(mark);
-        header.Children.Add(new StackPanel{Spacing=5,Children={new TextBlock{Text="GS Manager",FontSize=26,FontWeight=FontWeight.Bold},new TextBlock{Text="GAME BOY POCKET / GAME BOY COLOR",TextWrapping=TextWrapping.Wrap}}});
+        var mark=new Border{Background=new SolidColorBrush(Color.Parse("#182B4C")),BorderBrush=new SolidColorBrush(Color.Parse("#729BDB")),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(7),Width=38,Height=38,Margin=new Thickness(0,0,10,0),Child=new TextBlock{Text="GS",Foreground=Brushes.White,FontSize=16,FontWeight=FontWeight.Bold,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}};DockPanel.SetDock(mark,Dock.Left);header.Children.Add(mark);
+        header.Children.Add(new StackPanel{Spacing=1,Children={new TextBlock{Text="GS Manager",FontSize=19,FontWeight=FontWeight.Bold},new TextBlock{Text="GAME BOY POCKET / GAME BOY COLOR",FontSize=10,TextWrapping=TextWrapping.Wrap}}});
         var syncText=new TextBlock{TextWrapping=TextWrapping.Wrap,FontWeight=FontWeight.SemiBold};
         var syncProgress=new ProgressBar{Minimum=0,Maximum=256,Value=0,Height=12,Foreground=new SolidColorBrush(Color.Parse("#729BDB"))};
         var syncPanel=new StackPanel{Spacing=5,IsVisible=false,Children={syncText,syncProgress}};
         hardwarePane.SyncProgressChanged+=(message,packets)=>{syncPanel.IsVisible=true;syncText.Text=message;syncProgress.Maximum=256;syncProgress.Value=packets;};
         hardwarePane.BackupProgressChanged+=(message,packets,total)=>{syncPanel.IsVisible=true;syncText.Text=message;syncProgress.Maximum=total;syncProgress.Value=packets;};
         var footer=new StackPanel{Spacing=5,Children={syncPanel,status,toggle,log}};
-        var layout=new DockPanel{Margin=new Thickness(18),LastChildFill=true};DockPanel.SetDock(header,Dock.Top);DockPanel.SetDock(footer,Dock.Bottom);layout.Children.Add(header);layout.Children.Add(footer);layout.Children.Add(tabs);var background=new Grid();background.Children.Add(new WaveBackdrop());background.Children.Add(layout);Content=background;
+        var layout=new DockPanel{Margin=new Thickness(10),LastChildFill=true};DockPanel.SetDock(header,Dock.Top);DockPanel.SetDock(footer,Dock.Bottom);layout.Children.Add(header);layout.Children.Add(footer);layout.Children.Add(tabs);var scaleHost=new LayoutTransformControl{Child=layout};rootScaleHost=scaleHost;var background=new Grid();background.Children.Add(new WaveBackdrop());background.Children.Add(scaleHost);Content=background;
         Closing+=async(_,e)=>{
             if(allowClose)return;
             if(busy||cheatPane.IsBusy||hardwarePane.IsBusy||skins.IsBusy){e.Cancel=true;Report("Finish the open operation before closing.");return;}
@@ -110,7 +109,56 @@ public sealed class MainWindow:Window
                 if(choice=="discard"){allowClose=true;Close();}
             }finally{closeDialogOpen=false;refreshSyncAvailability?.Invoke();}
         };
-        Closed+=(_,_)=>{hardwarePane.StopMonitoring();skins.DisposePreview();bitmap?.Dispose();};Refresh();Report("Offline library ready: "+root);
+        Closed+=(_,_)=>{SaveWindowState();hardwarePane.StopMonitoring();skins.DisposePreview();bitmap?.Dispose();};Refresh();Report("Offline library ready: "+root);
+    }
+    // --- Adaptive window: remember geometry (C) and scale the UI to the screen (B) ---
+    // Saved next to the app's local data so it survives launches but never travels with a snapshot.
+    private sealed class WindowStateData
+    {
+        public double Width{get;set;}
+        public double Height{get;set;}
+        public int X{get;set;}
+        public int Y{get;set;}
+        public bool Maximized{get;set;}
+    }
+    private static string WindowStatePath=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"GameSharkOnline","window.json");
+    private WindowStateData? LoadWindowState(){try{if(!File.Exists(WindowStatePath))return null;return System.Text.Json.JsonSerializer.Deserialize<WindowStateData>(File.ReadAllText(WindowStatePath));}catch{return null;}}
+    private void SaveWindowState()
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(WindowStatePath)!);
+            File.WriteAllText(WindowStatePath,System.Text.Json.JsonSerializer.Serialize(new WindowStateData{Width=Width,Height=Height,X=Position.X,Y=Position.Y,Maximized=WindowState==Avalonia.Controls.WindowState.Maximized}));
+        }
+        catch{ }
+    }
+    // Scale is derived from the working area in DIPs, so a 4K panel at 100% OS scaling (a TV)
+    // gets a larger UI while a 4K panel at 200% OS scaling already reports 1080p DIPs and stays 1x.
+    // LayoutTransformControl passes its child through untouched when LayoutTransform is null,
+    // so 1x panels (a laptop) are unaffected and only larger panels get the scaled-up UI.
+    private void AdaptToScreen()
+    {
+        try
+        {
+            var wa=Screens?.All.FirstOrDefault()?.WorkingArea;
+            if(wa is null)return;
+            int h=wa.Value.Height,w=wa.Value.Width;
+            if(w<400||h<400)return;
+            double scale=Math.Clamp(Math.Min(w/1920.0,h/1080.0),1.0,2.5);
+            if(rootScaleHost is not null)rootScaleHost.LayoutTransform=scale>1.0?new ScaleTransform(scale,scale):null;
+            var saved=LoadWindowState();
+            if(saved is not null)
+            {
+                WindowState=Avalonia.Controls.WindowState.Normal;
+                Width=Math.Clamp(saved.Width,MinWidth,w);
+                Height=Math.Clamp(saved.Height,MinHeight,h);
+                if(saved.Maximized)WindowState=Avalonia.Controls.WindowState.Maximized;
+                else Position=new PixelPoint(Math.Clamp(saved.X,0,Math.Max(0,w-100)),Math.Clamp(saved.Y,0,Math.Max(0,h-60)));
+            }
+            else if(scale>1.0)WindowState=Avalonia.Controls.WindowState.Maximized;
+            else{if(Height>h)Height=h;if(Width>w)Width=w;}
+        }
+        catch{ }
     }
     // Drawn vector warning symbol, independent of installed fonts and emoji.
     internal sealed class WarningIcon : Control

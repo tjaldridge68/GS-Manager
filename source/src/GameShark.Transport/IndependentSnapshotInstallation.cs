@@ -83,6 +83,33 @@ public static class IndependentSnapshotInstallation {
         if(!reset||FindRecovery(local,library,consent.Adapter)!=consent)throw new InvalidOperationException("Independent snapshot recovery candidate changed or reset declined.");
         string archive=RepeatableSnapshotHistory.RecoverSnapshotRequest(History(local),Attempts(local),consent,true,Evidence(library));if(!Available(local,library,consent.Adapter))throw new InvalidDataException("Independent recovery evidence incomplete.");return archive;
     }
+    // User-directed clear of a pending (unresolved) independent snapshot hold after a confirmed device reset.
+    // Removes only the pending reservation, its attempt evidence and the mirrored witness. Sealed or recovered
+    // records, enrollment markers and the database are never touched, and no failure evidence is archived.
+    public static bool HasPendingHold(string local,string library){try{
+        string history=History(local);if(!Directory.Exists(history))return false;
+        foreach(var hold in Directory.EnumerateDirectories(history)){
+            string id=Path.GetFileName(hold);if(!Id(id)||!Plain(hold,true))continue;
+            var names=Directory.GetFileSystemEntries(hold).Select(Path.GetFileName).ToHashSet(StringComparer.Ordinal);
+            if(names.SetEquals(new[]{"reservation.json"}))return true;
+        }
+        return false;
+    }catch{return false;}}
+    public static bool ClearPendingHold(string local,string library){try{
+        string history=History(local),attempts=Attempts(local),mirrors=Mirrors(library);if(!Directory.Exists(history))return false;
+        bool cleared=false;
+        foreach(var hold in Directory.EnumerateDirectories(history).ToArray()){
+            string id=Path.GetFileName(hold);if(!Id(id)||!Plain(hold,true))continue;
+            var names=Directory.GetFileSystemEntries(hold).Select(Path.GetFileName).ToHashSet(StringComparer.Ordinal);
+            if(!names.SetEquals(new[]{"reservation.json"}))continue;
+            string attempt=Path.Combine(attempts,id),witness=Path.Combine(mirrors,id+".reservation.json");
+            Directory.Delete(hold,true);
+            if(Directory.Exists(attempt))Directory.Delete(attempt,true);
+            if(File.Exists(witness))File.Delete(witness);
+            cleared=true;
+        }
+        return cleared;
+    }catch{return false;}}
     // Independent uploads require a completed backup from this invocation, with exact identity and packets.
     public static void RequireBackup(SnapshotBackupResult? backup,AdapterCandidate adapter,byte[] identity){
         if(backup is null||!backup.Success||backup.ArchiveWarning is not null||backup.Archive is null||!Plain(backup.Archive,false)||!Plain(backup.Folder,true))throw new InvalidDataException("Fresh complete snapshot backup and archive required.");

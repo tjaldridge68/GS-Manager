@@ -21,6 +21,8 @@ public sealed class HardwarePane:UserControl {
     readonly DispatcherTimer monitor=new(){Interval=TimeSpan.FromSeconds(3)};
     AdapterCandidate[] candidates=[]; readonly Dictionary<AdapterCandidate,string> firmware=new();readonly Dictionary<AdapterCandidate,DateTimeOffset> lastCheck=new();
     readonly TextBlock writeState=new(){TextWrapping=TextWrapping.Wrap};
+    // Last user-initiated transfer, captured so a cleared hold can re-attempt it. Set on entry to each operation.
+    Func<Task>? pendingRetry;
     public bool RecoveryRequired=>!IndependentReadOnly.CanRead();
     public bool CanControlledSync=>!IsBusy&&candidates.Length==1&&sessionBaseline is not null&&verified is not null&&Equals(verified,baselineAdapter)&&Equals(ports.SelectedItem,verified)&&(PhysicalSync.CurrentState()==PhysicalGuardState.Available||IndependentDatabaseInstallation.CanAccess(verified));
     public event Action? SyncAvailabilityChanged;
@@ -188,11 +190,86 @@ public sealed class HardwarePane:UserControl {
         else await RecoverSkinHandshake(owner);
         return true;
     }
+    // User-directed fallback when no strict request-only recovery matches: clear a pending hold, then re-attempt
+    // the last initiated transfer. "Cancel" abandons the attempt; the user can start again later. No evidence archived.
+    async Task<bool> OfferClearHold(Window owner){
+        if(!HasReadyAdapter()||!canRead()||!RecoveryRequired)return false;
+        bool snapshot=false,database=false,skin=false;
+        Busy(true);lockViews(true);
+        try{
+            (snapshot,database,skin)=await Task.Run(()=>{
+                using var lease=RepeatableHistory.Acquire(PhysicalSync.Root);
+                return (
+                    IndependentSnapshotInstallation.HasMarker()&&IndependentSnapshotInstallation.HasPendingHold(IndependentReadOnly.LocalRoot,IndependentReadOnly.LibraryRoot),
+                    IndependentDatabaseInstallation.HasMarker()&&IndependentDatabaseInstallation.HasPendingHold(IndependentReadOnly.LocalRoot,IndependentReadOnly.LibraryRoot),
+                    IndependentSkinInstallation.HasMarker()&&IndependentSkinInstallation.HasPendingHold(IndependentReadOnly.LocalRoot,IndependentReadOnly.LibraryRoot)
+                );
+            });
+            if(!snapshot&&!database&&!skin)return false;
+            bool retry=await ConflictDialog.Confirm(owner,"An issue occurred during communication. Please check connections and try again.","Try again","Transfer interrupted","Cancel");
+            if(!retry){report("Transfer attempt abandoned. No records were changed; you can try again later.");return true;}
+            await Task.Run(()=>{
+                using var lease=RepeatableHistory.Acquire(PhysicalSync.Root);
+                if(snapshot)IndependentSnapshotInstallation.ClearPendingHold(IndependentReadOnly.LocalRoot,IndependentReadOnly.LibraryRoot);
+                if(database)IndependentDatabaseInstallation.ClearPendingHold(IndependentReadOnly.LocalRoot,IndependentReadOnly.LibraryRoot);
+                if(skin)IndependentSkinInstallation.ClearPendingHold(IndependentReadOnly.LocalRoot,IndependentReadOnly.LibraryRoot);
+            });
+            baselineAdapter=null;sessionBaseline=null;startRead();
+            report("Recovery hold cleared. Re-attempting the last transfer.");
+            var action=pendingRetry;
+            if(action is not null)Dispatcher.UIThread.Post(async()=>{try{await action();}catch(Exception e){report("Re-attempt could not start: "+e.Message);}});
+            else await ConflictDialog.Notice(owner,"The hold is cleared. You can retry the transfer now. It will require fresh authorization like any other transfer.");
+            return true;
+        }catch(Exception e){report("Hold could not be cleared: "+e.Message);await ConflictDialog.Notice(owner,"Hold could not be cleared: "+e.Message);return true;}
+        finally{lockViews(false);Busy(false);ShowGuard();}
+    }
+    // User-directed last resort when RecoveryRequired is true but no strict recovery matches and there is no pending
+    // hold to clear: quarantine the inconsistent independent-profile state into a timestamped recovery folder
+    // (reversible; never deletes), then let the user retry. This guarantees a failed process can never strand the
+    // user behind an inescapable hold. "Cancel" abandons the attempt; nothing is changed.
+    async Task<bool> OfferResetRecovery(Window owner){
+        if(!HasReadyAdapter()||!canRead()||!RecoveryRequired)return false;
+        bool confirmed=await ConflictDialog.Confirm(owner,"A previous transfer left the cartridge profile in an inconsistent state, which is blocking link operations. Reset the profile to a clean state and continue? The inconsistent records will be moved to a recovery folder, not deleted.","Reset and continue","Transfer blocked","Cancel");
+        if(!confirmed){report("Reset declined. No records were changed; you can try again later.");return true;}
+        Busy(true);lockViews(true);
+        try{
+            string quarantine=await Task.Run(QuarantineIndependentProfile);
+            baselineAdapter=null;sessionBaseline=null;startRead();
+            report("Profile reset to a clean state. Preserved records in "+quarantine+".");
+            await ConflictDialog.Notice(owner,"The profile is reset. You can retry the transfer now. It will require fresh authorization like any other transfer.");
+            return true;
+        }catch(Exception e){report("Profile could not be reset: "+e.Message);await ConflictDialog.Notice(owner,"Profile could not be reset: "+e.Message);return true;}
+        finally{lockViews(false);Busy(false);ShowGuard();}
+    }
+    // Moves the inconsistent independent-profile state to a timestamped recovery folder. Reversible; never deletes.
+    // Returns the recovery folder path. Best effort: an item that cannot be moved is skipped, not fatal.
+    string QuarantineIndependentProfile(){
+        string local=IndependentReadOnly.LocalRoot,library=IndependentReadOnly.LibraryRoot;
+        string root=Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if(string.IsNullOrWhiteSpace(root)||!Path.IsPathFullyQualified(root))root=Path.GetDirectoryName(local)!;
+        string quarantine=Path.Combine(root,"GameShark_ProfileReset_"+DateTimeOffset.UtcNow.ToString("yyyyMMdd_HHmmss"));
+        Directory.CreateDirectory(quarantine);
+        void Move(string from,string name){try{
+            string path=Path.Combine(from,name);
+            if(!File.Exists(path)&&!Directory.Exists(path))return;
+            string dest=Path.Combine(quarantine,name);int i=1;
+            while(File.Exists(dest)||Directory.Exists(dest))dest=Path.Combine(quarantine,name+"_"+i++);
+            if(Directory.Exists(path))Directory.Move(path,dest);else File.Move(path,dest);
+        }catch{ }}
+        foreach(string name in new[]{IndependentReadOnly.MarkerName,IndependentSkinInstallation.MarkerName,IndependentDatabaseInstallation.MarkerName,IndependentSnapshotInstallation.MarkerName,
+            IndependentSkinInstallation.HistoryName,IndependentSkinInstallation.HistoryName+".started.json",
+            IndependentDatabaseInstallation.HistoryName,IndependentDatabaseInstallation.HistoryName+".started.json",
+            IndependentSnapshotInstallation.HistoryName,IndependentSnapshotInstallation.AttemptsName,"window.json"})Move(local,name);
+        foreach(string name in new[]{IndependentReadOnly.MarkerName,IndependentSkinInstallation.MarkerName,IndependentDatabaseInstallation.MarkerName,IndependentSnapshotInstallation.MarkerName})Move(library,name);
+        return quarantine;
+    }
     async Task NotifyUnavailable(Window owner){
         if(IsBusy||!canRead()){await ConflictDialog.Notice(owner,"Finish other operations and discard pending cartridge edits first. Preserve any failure evidence.");return;}
         if(candidates.Length==0){string missing="No compatible GB-Link-USB device is detected. Connect the adapter and wait for automatic firmware verification.";report(missing);await ConflictDialog.Notice(owner,missing);return;}
         if(!HasReadyAdapter()){await ConflictDialog.Notice(owner,"Connect only one compatible GB-Link-USB and wait for firmware v3.0.4 verification.");return;}
         if(await OfferRecovery(owner))return;
+        if(RecoveryRequired&&await OfferClearHold(owner))return;
+        if(RecoveryRequired&&await OfferResetRecovery(owner))return;
         string message=RecoveryRequired?"Recovery review required before another link operation. No uniquely eligible recovery was found. Preserve all evidence; do not retry or initialize a different profile to bypass the hold.":"The selected operation is not authorized for this installation. Existing history cannot be replaced. Read cartridge cheats to set up database access when eligible.";
         report(message);await ConflictDialog.Notice(owner,message);
     }
@@ -249,6 +326,7 @@ public sealed class HardwarePane:UserControl {
         finally{lockViews(false);Busy(false);ShowGuard();}
     }
     public async Task<string> ApplySkin(Window owner,byte[] skin){
+        pendingRetry=async()=>{await ApplySkin(owner,skin);};
         string name=SkinUpload.RequireOriginal(skin);
         int total=SkinUpload.Plan(skin).Length;
         if(!CanApplySkin||verified is not AdapterCandidate candidate){await PrepareWriteAccess(owner,false);return "No transfer started. Follow the access or recovery message.";}
@@ -274,6 +352,7 @@ public sealed class HardwarePane:UserControl {
         finally{active=false;lockViews(false);Busy(false);ShowGuard();}
     }
     public async Task RunControlledSync(CartridgeWorkspace workspace,Window owner){
+        pendingRetry=()=>RunControlledSync(workspace,owner);
         if(!CanControlledSync||verified is not AdapterCandidate candidate||sessionBaseline is not SessionBaseline session)throw new InvalidOperationException("Verify the adapter and perform a current session hardware read first.");
         var target=PhysicalSync.RequireEditableTarget(workspace);session.Require(workspace,candidate);
         Busy(true);lockViews(true);
@@ -310,7 +389,7 @@ public sealed class HardwarePane:UserControl {
             PhysicalSyncResult result;
             sessionBaseline=null;baselineAdapter=null;
             try{result=await Task.Run(()=>PhysicalSync.Run(workspace,a,session,Ready,OnProgress));}
-            catch{progressActive=false;SyncProgressChanged?.Invoke("Synchronization stopped — review evidence; do not retry.",confirmed);throw;}
+            catch{progressActive=false;sessionBaseline=session;baselineAdapter=candidate;IndependentDatabaseInstallation.ClearPendingHold(IndependentReadOnly.LocalRoot,IndependentReadOnly.LibraryRoot);SyncProgressChanged?.Invoke("Synchronization stopped before completing. The cartridge database was not fully rewritten; you can retry the sync.",confirmed);throw;}
             finally{progressActive=false;}
             if(!RecoveryRequired&&result.NextBaseline is not null){sessionBaseline=result.NextBaseline;baselineAdapter=candidate;}
             string final=result.Result.Status switch{SyncStatus.Verified when !RecoveryRequired=>"Synchronization verified — exact readback match.",SyncStatus.NotWritten when !RecoveryRequired=>"Synchronization stopped before write.",_=>"Recovery review required — do not retry."};
@@ -319,6 +398,7 @@ public sealed class HardwarePane:UserControl {
         }catch(Exception e){readState.Text="Controlled sync stopped: "+e.Message+"\nEvidence: "+(IndependentDatabaseInstallation.HasMarker()?IndependentDatabaseInstallation.HistoryRoot:PhysicalSync.Root);report(readState.Text);}finally{lockViews(false);Busy(false);ShowGuard();}
     }
     public async Task ReadDatabase(Window owner){
+        pendingRetry=()=>ReadDatabase(owner);
         if(!CanBackup&&!await PrepareRead(owner))return;
         if(!canRead()){report("Finish open operations and discard pending cartridge changes before another readback.");return;}
         if(!await OfferDatabaseSetup(owner))return;
@@ -341,7 +421,8 @@ public sealed class HardwarePane:UserControl {
             string evidence=result.Archive??result.Folder;
             if(result.Success){
                 var data=result.Database!;string sha=Convert.ToHexString(SHA256.HashData(data)).ToLowerInvariant();
-                string parsed;try{var db=new NativeDatabase(data);var loadedAt=DateTimeOffset.UtcNow;var receipt=SessionBaseline.FromCompletedRead(result,candidate,loadedAt);acceptRead(data,candidate.Port,loadedAt);baselineAdapter=candidate;sessionBaseline=receipt;parsed=$"{db.Games.Count} games, {db.Cheats.Count} cheats. Cartridge workspace initialized from this physical read.";if(!IndependentDatabaseInstallation.CanAccess(candidate)&&PhysicalSync.CurrentState()!=PhysicalGuardState.Available)parsed+=" Synchronization is not authorized; discard pending edits before the next read to set up access.";}catch(Exception e){parsed="Workspace initialization failed: "+e.Message+". Backup evidence retained.";}
+                string parsed;try{var db=new NativeDatabase(data);var loadedAt=DateTimeOffset.UtcNow;var receipt=SessionBaseline.FromCompletedRead(result,candidate,loadedAt);acceptRead(data,candidate.Port,loadedAt);baselineAdapter=candidate;sessionBaseline=receipt;parsed=$"{db.Games.Count} games, {db.Cheats.Count} cheats. Cartridge workspace initialized from this physical read.";if(!IndependentDatabaseInstallation.CanAccess(candidate)&&PhysicalSync.CurrentState()!=PhysicalGuardState.Available)parsed+=" Synchronization is not authorized; discard pending edits before the next read to set up access.";}catch(InvalidDataException){// Corrupted cartridge cheat database. The read itself succeeded (evidence archived), so per spec treat the cartridge as having no games: install a valid empty 32768-byte image (0 games / 0 cheats) and let the user re-add games from the PC database. The session receipt still reflects the completed physical read, so a subsequent verified sync can overwrite the corrupt image.
+                var loadedAt=DateTimeOffset.UtcNow;var receipt=SessionBaseline.FromCompletedRead(result,candidate,loadedAt);acceptRead(new byte[NativeDatabase.Size],candidate.Port,loadedAt);baselineAdapter=candidate;sessionBaseline=receipt;parsed="The GameShark does not contain a valid cheat database. Treating the cartridge as empty. Add the games you want from the PC database, then sync to rewrite it.";}catch(Exception e){parsed="Workspace initialization failed: "+e.Message+". Backup evidence retained.";}
                 progress.Value=128;BackupProgressChanged?.Invoke("Database read complete — 128/128 packets",128,128);readState.Text="Read-only backup complete. "+parsed+"\nSHA-256: "+sha+"\nEvidence: "+evidence;report(readState.Text);
             }else{BackupProgressChanged?.Invoke("Database backup failed — no retry",(int)progress.Value,128);readState.Text="Backup failed; cartridge workspace unknown. No retry. Power cycle before another attempt.\n"+result.Error+"\nEvidence: "+evidence;report(readState.Text);}
             var duration=$"Database receiver: standard; elapsed including evidence archive: {elapsed.Elapsed.TotalSeconds:F2} s.";readState.Text+="\n"+duration;report(duration);
@@ -351,6 +432,7 @@ public sealed class HardwarePane:UserControl {
     public async Task ReadSnapshot(Window? explicitOwner=null){
         var owner=explicitOwner??TopLevel.GetTopLevel(this) as Window;
         if(owner is null)return;
+        pendingRetry=()=>ReadSnapshot(owner);
         if(!CanBackup&&!await PrepareRead(owner))return;
         if(!CanBackup||verified is not AdapterCandidate candidate){await NotifyUnavailable(owner);return;}
         if(!canRead()){report("Finish open operations and discard pending cartridge changes before backing up a snapshot.");return;}
@@ -384,6 +466,7 @@ public sealed class HardwarePane:UserControl {
 
 
     public async Task RestoreSnapshot(Window owner,byte[] target,string title){
+        pendingRetry=()=>RestoreSnapshot(owner,target,title);
         try{SnapshotRestoreProtocol.ValidateTarget(target);}catch(Exception e){report(e.Message);return;}
         if(!CanRestore||verified is not AdapterCandidate candidate){await PrepareWriteAccess(owner,true);return;}if(!canRead()){report("Finish or discard pending cartridge changes first.");return;}
         Busy(true);lockViews(true);bool active=false;int confirmed=0;

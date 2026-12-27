@@ -84,4 +84,41 @@ public static class IndependentDatabaseInstallation {
         if(!reset||FindRecovery(local,library,consent.Adapter)!=consent)throw new InvalidOperationException("Independent database recovery candidate changed or reset declined.");
         string archive=RepeatableHistory.RecoverDatabaseRequest(History(local),consent,true,Evidence(library));if(!Available(local,library,consent.Adapter))throw new InvalidDataException("Independent recovery evidence incomplete.");return archive;
     }
+    // User-directed clear of a pending (unresolved) independent database hold after a confirmed device reset.
+    // Removes only the pending attempt reservation, its evidence folder and the mirrored witness. Sealed or
+    // recovered records, enrollment markers and the database are never touched, and no failure evidence is archived.
+    public static bool HasPendingHold(string local,string library){try{
+        string history=History(local);if(!Directory.Exists(history))return false;
+        var names=Directory.GetFileSystemEntries(history).Select(Path.GetFileName).Where(n=>n is not null).Select(n=>n!).ToHashSet(StringComparer.Ordinal);
+        foreach(var name in names){
+            if(!name.EndsWith(".reservation.json",StringComparison.Ordinal))continue;
+            string id=name[..^".reservation.json".Length];
+            if(!Regex.IsMatch(id,@"^attempt_[0-9a-f]{32}$",RegexOptions.CultureInvariant))continue;
+            if(!names.Contains(id)||names.Contains(id+".seal.json")||names.Contains(id+".recovery.json"))continue;
+            return true;
+        }
+        return false;
+    }catch{return false;}}
+    public static bool ClearPendingHold(string local,string library){try{
+        string history=History(local),mirrors=Mirrors(library);if(!Directory.Exists(history))return false;
+        bool cleared=false;
+        foreach(var path in Directory.EnumerateFileSystemEntries(history).ToArray()){
+            string name=Path.GetFileName(path);
+            if(!name.EndsWith(".reservation.json",StringComparison.Ordinal))continue;
+            string id=name[..^".reservation.json".Length];
+            if(!Regex.IsMatch(id,@"^attempt_[0-9a-f]{32}$",RegexOptions.CultureInvariant))continue;
+            if(File.Exists(Path.Combine(history,id+".seal.json"))||File.Exists(Path.Combine(history,id+".recovery.json")))continue;
+            string folder=Path.Combine(history,id),witness=Path.Combine(mirrors,id+".reservation.json");
+            if(Directory.Exists(folder))Directory.Delete(folder,true);
+            File.Delete(path);
+            if(File.Exists(witness))File.Delete(witness);
+            cleared=true;
+        }
+        // An empty-but-started root is blocked by the profile gate; return it to a clean, retryable state.
+        if(cleared&&Directory.EnumerateFileSystemEntries(history).ToArray().Length==0){
+            Directory.Delete(history);
+            string started=history+".started.json";if(File.Exists(started))File.Delete(started);
+        }
+        return cleared;
+    }catch{return false;}}
 }

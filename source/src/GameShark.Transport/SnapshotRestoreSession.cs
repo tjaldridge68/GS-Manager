@@ -42,7 +42,7 @@ public static class SnapshotRestoreSession {
             return true;
         }
         bool Active()=>hold is not null&&attemptFolder is not null&&(independent?IndependentSnapshotInstallation.ActiveReservation(IndependentReadOnly.LocalRoot,IndependentReadOnly.LibraryRoot,hold,attemptFolder,adapter,targetHash):RepeatableSnapshotHistory.PendingMatches(hold,attemptFolder,adapter,targetHash));
-        IByteTransport Open(SnapshotRestoreStage stage){PhysicalSync.RequireSingle(adapter,DeviceDiscovery.Scan());if(independent&&!Active())throw new InvalidDataException("Independent snapshot reservation changed before link access.");return stage==SnapshotRestoreStage.Upload?OpenBufferedPort(adapter):new SerialReadTransport(adapter,false,true);}
+        IByteTransport Open(SnapshotRestoreStage stage){PhysicalSync.RequireSingle(adapter,DeviceDiscovery.Scan());if(independent&&!Active())throw new InvalidDataException("Independent snapshot reservation changed before link access.");return stage==SnapshotRestoreStage.Upload?OpenBufferedPort(adapter):(OperatingSystem.IsLinux()?SerialReadTransport.OpenBufferedBackup(adapter,true):new SerialReadTransport(adapter,false,true));}
         var result=Run(root,target,Open,Ready,approve,Thread.Sleep,progress,adapter,(folder,oldHash,newHash)=>{
             if(!Available())throw new InvalidDataException("Reviewed evidence changed before reservation.");
             attemptFolder=folder;
